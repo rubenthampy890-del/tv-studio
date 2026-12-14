@@ -1,0 +1,630 @@
+/* Set data-theme to light or dark to override the system preference. */
+:root {
+  /* Window & Shell Geometry */
+  --window-min-width: 860px;
+  --window-min-height: 600px;
+  --window-default-width: 1100px;
+  --window-default-height: 740px;
+  --shell-inset: 10px;
+  --sidebar-width: 216px;
+  --sidebar-width-compact: 64px;
+  --drawer-width: 230px;
+  --toolbar-height: 36px;
+  --stream-hero-max-width: 820px;
+  --content-max-width: 920px;
+  --content-gutter: 24px;
+
+  /* Spacing Scale (4px base grid) */
+  --space-0: 0px;
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Concentric Radius Scale (R_outer = R_inner + padding) */
+  --radius-xs: 4px;        /* kbd keycaps, inline tags */
+  --radius-sm: 8px;        /* buttons, inputs, inner row chips */
+  --radius-md: 10px;       /* sidebar nav pills, TV selector, inner panels */
+  --radius-lg: 14px;       /* flat content list containers, hero video frame */
+  --radius-xl: 18px;       /* floating glass sidebar, drawer, modal sheets */
+  --radius-window: 22px;   /* optional web/preview outer window frame */
+  --radius-full: 9999px;   /* floating toolbar capsules, badges, status dots */
+
+  /* Typography Stacks (strict native OS sans + technical mono) */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Segoe UI Variable", "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono",
+    "Menlo", "Consolas", monospace;
+
+  /* Type Scale */
+  --text-2xs: 0.6875rem;   /* 11px - badges, compact mono labels */
+  --text-xs: 0.75rem;      /* 12px - helper meta, table secondary, hints */
+  --text-sm: 0.8125rem;    /* 13px - OrbStack list rows, sidebar nav */
+  --text-base: 0.875rem;   /* 14px - primary UI text, forms */
+  --text-md: 0.9375rem;    /* 15px - sheet titles, modal headers */
+  --text-lg: 1.0625rem;    /* 17px - section titles */
+  --text-xl: 1.25rem;      /* 20px - device model heading */
+  --text-2xl: 1.5rem;      /* 24px - first-run onboarding heading */
+
+  /* Line Heights */
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.6;
+
+  /* Letter Spacing */
+  --tracking-tight: -0.02em;
+  --tracking-snug: -0.01em;
+  --tracking-normal: 0em;
+  --tracking-wide: 0.04em;
+
+  /* Font Weights */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Liquid Glass Optical Filter */
+  --glass-blur: blur(24px) saturate(180%);
+  --glass-blur-overlay: blur(8px);
+
+  /* Motion & Transitions (CSS-first, GPU-composited) */
+  --duration-instant: 80ms;  /* tactile button / D-pad press */
+  --duration-fast: 140ms;    /* hover tint, focus ring, row actions */
+  --duration-normal: 220ms;  /* modal fade/scale, toast slide, PiP reveal */
+  --duration-drawer: 260ms;  /* right Remote drawer & sidebar collapse */
+  --duration-slow: 340ms;    /* telemetry meter transitions */
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Z-Index Layers */
+  --z-base: 0;
+  --z-glass-panel: 10;
+  --z-toolbar: 20;
+  --z-popover: 30;
+  --z-drop-lens: 40;
+  --z-modal-backdrop: 50;
+  --z-modal: 60;
+  --z-toast: 70;
+  --z-tooltip: 80;
+}
+
+/* --------------------------------------------------------------------------
+ * 2. Light Mode Palette (Cool Neutral OS Native + White Liquid Glass)
+ *    All text/surface pairings verified >= 5.4:1 (WCAG AA+)
+ * -------------------------------------------------------------------------- */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Ambient Content Backdrop & Solid Surfaces (zero blur behind content) */
+  --color-bg-window: #f5f5f7;
+  --color-bg-surface: #ffffff;
+  --color-bg-surface-muted: #f0f1f4;
+  --color-bg-hover: rgba(20, 20, 24, 0.045);
+  --color-bg-active: rgba(20, 20, 24, 0.085);
+  --color-bg-nav-active: rgba(20, 20, 24, 0.075);
+  --color-bg-selected: #e8f2fe;
+  --color-bg-input: #ffffff;
+  --color-bg-kbd: #eff0f3;
+  --color-bg-overlay: rgba(16, 18, 24, 0.24);
+  --color-bg-screen-stage: #111318;
+
+  /* Liquid Glass Material (Control & Navigation Layer ONLY) */
+  --color-glass-bg: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.76) 0%,
+    rgba(246, 248, 252, 0.60) 100%
+  );
+  --color-glass-bg-solid-fallback: #f1f2f5;
+  --color-glass-pill-bg: rgba(255, 255, 255, 0.70);
+  --color-glass-pill-fallback: #ffffff;
+  --shadow-glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -0.5px 0 rgba(20, 20, 24, 0.06),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.64);
+  --shadow-glass:
+    0 8px 28px rgba(20, 26, 38, 0.08),
+    0 1px 3px rgba(20, 26, 38, 0.05),
+    0 0 0 0.5px rgba(20, 20, 24, 0.08);
+
+  /* Tactile Solid Controls inside Floating Glass (no glass-on-glass) */
+  --color-control-solid: rgba(255, 255, 255, 0.90);
+  --color-control-solid-border: rgba(20, 20, 24, 0.09);
+  --bg-dpad-disc: radial-gradient(circle at 35% 25%, #ffffff 0%, #f1f2f5 68%, #e4e6ec 100%);
+  --bg-dpad-ok: radial-gradient(circle at 35% 25%, #ffffff 0%, #f5f6f8 100%);
+  --shadow-dpad-disc:
+    0 2px 10px rgba(20, 26, 38, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 0 0 0.75px rgba(20, 20, 24, 0.09);
+  --shadow-dpad-ok:
+    0 1px 4px rgba(20, 26, 38, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  /* Hairline Borders */
+  --color-border-subtle: rgba(20, 20, 24, 0.07);
+  --color-border-default: rgba(20, 20, 24, 0.10);
+  --color-border-strong: rgba(20, 20, 24, 0.20);
+  --color-border-focus: #0066d6;
+
+  /* Text Hierarchy (WCAG AA+ verified) */
+  --color-text-primary: #1d1d1f;     /* 16.8:1 on surface, 15.5:1 on canvas */
+  --color-text-secondary: #52525c;   /*  7.7:1 on surface */
+  --color-text-tertiary: #63636e;    /*  5.9:1 on surface,  5.5:1 on canvas */
+  --color-text-disabled: #9b9ba6;
+  --color-text-inverse: #ffffff;
+
+  /* Single Apple-Native Accent */
+  --color-accent: #0066d6;           /*  5.4:1 on white & white on accent */
+  --color-accent-hover: #0055b5;
+  --color-accent-active: #004799;
+  --color-accent-subtle: rgba(0, 102, 214, 0.10);
+  --color-accent-border: rgba(0, 102, 214, 0.28);
+  --color-accent-on-solid: #ffffff;
+  --color-accent-on-subtle: #0055b3;
+  --color-focus-ring: rgba(0, 102, 214, 0.26);
+
+  /* Semantic Status Colors (Calm tints + high-contrast text) */
+  --color-status-safe-bg: #e7f6ec;
+  --color-status-safe-border: #bae4c8;
+  --color-status-safe-fg: #166534;   /*  6.4:1 on bg */
+  --color-status-safe-dot: #1f8a4c;
+
+  --color-status-caution-bg: #fdf2dc;
+  --color-status-caution-border: #efd192;
+  --color-status-caution-fg: #854d0e;/*  6.2:1 on bg */
+  --color-status-caution-dot: #c27803;
+
+  --color-status-protected-bg: #fdeaea;
+  --color-status-protected-border: #f2c0c0;
+  --color-status-protected-fg: #991b1b;/*  7.2:1 on bg */
+  --color-status-protected-dot: #c93630;
+
+  --color-status-info-bg: #e8f2fe;
+  --color-status-info-border: #b9d7fb;
+  --color-status-info-fg: #0055b3;   /*  6.3:1 on bg */
+  --color-status-info-dot: #0066d6;
+
+  /* Telemetry Segmented Bars */
+  --color-meter-track: rgba(20, 20, 24, 0.08);
+  --color-meter-primary: #0066d6;
+  --color-meter-secondary: #7fb2ee;
+  --color-meter-system: #8c8f99;
+  --color-meter-caution: #c27803;
+  --color-meter-danger: #c93630;
+
+  /* Elevation */
+  --shadow-screen-hero:
+    0 18px 42px rgba(15, 22, 34, 0.16),
+    0 3px 10px rgba(15, 22, 34, 0.08),
+    0 0 0 1px rgba(20, 20, 24, 0.10);
+  --shadow-segment: 0 1px 2px rgba(20, 20, 24, 0.08), 0 0 0 0.5px rgba(20, 20, 24, 0.05);
+  --shadow-modal: 0 24px 60px rgba(15, 22, 34, 0.18), 0 2px 6px rgba(15, 22, 34, 0.06);
+  --shadow-kbd: 0 1px 0 rgba(20, 20, 24, 0.12);
+}
+
+/* --------------------------------------------------------------------------
+ * 3. Dark Mode Palette (Neutral Graphite + Smoked Liquid Glass)
+ *    All text/surface pairings verified >= 5.2:1 (WCAG AA+)
+ * -------------------------------------------------------------------------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --color-bg-window: #141416;
+    --color-bg-surface: #1c1c1f;
+    --color-bg-surface-muted: #242429;
+    --color-bg-hover: rgba(255, 255, 255, 0.055);
+    --color-bg-active: rgba(255, 255, 255, 0.10);
+    --color-bg-nav-active: rgba(255, 255, 255, 0.11);
+    --color-bg-selected: rgba(71, 157, 255, 0.16);
+    --color-bg-input: #17171a;
+    --color-bg-kbd: #2a2a31;
+    --color-bg-overlay: rgba(0, 0, 0, 0.52);
+    --color-bg-screen-stage: #0d0f14;
+
+    --color-glass-bg: linear-gradient(
+      160deg,
+      rgba(44, 46, 54, 0.66) 0%,
+      rgba(28, 29, 34, 0.58) 100%
+    );
+    --color-glass-bg-solid-fallback: #1f1f24;
+    --color-glass-pill-bg: rgba(42, 43, 50, 0.66);
+    --color-glass-pill-fallback: #26262c;
+    --shadow-glass-rim:
+      inset 0 1px 0 rgba(255, 255, 255, 0.20),
+      inset 0 -0.5px 0 rgba(255, 255, 255, 0.04),
+      inset 0 0 0 0.75px rgba(255, 255, 255, 0.09);
+    --shadow-glass:
+      0 12px 32px rgba(0, 0, 0, 0.44),
+      0 1px 3px rgba(0, 0, 0, 0.36),
+      0 0 0 0.5px rgba(0, 0, 0, 0.50);
+
+    --color-control-solid: rgba(46, 46, 53, 0.90);
+    --color-control-solid-border: rgba(255, 255, 255, 0.09);
+    --bg-dpad-disc: radial-gradient(circle at 35% 24%, #3c3c44 0%, #2a2a30 68%, #222227 100%);
+    --bg-dpad-ok: radial-gradient(circle at 35% 24%, #44444d 0%, #2f2f36 100%);
+    --shadow-dpad-disc:
+      0 4px 14px rgba(0, 0, 0, 0.48),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 0 0 0.75px rgba(255, 255, 255, 0.08);
+    --shadow-dpad-ok:
+      0 1px 4px rgba(0, 0, 0, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+
+    --color-border-subtle: rgba(255, 255, 255, 0.075);
+    --color-border-default: rgba(255, 255, 255, 0.10);
+    --color-border-strong: rgba(255, 255, 255, 0.22);
+    --color-border-focus: #479dff;
+
+    --color-text-primary: #f5f5f7;     /* 15.6:1 on surface, 16.9:1 on canvas */
+    --color-text-secondary: #aeaeb8;   /*  7.7:1 on surface */
+    --color-text-tertiary: #8e8e98;    /*  5.2:1 on surface */
+    --color-text-disabled: #5e5e68;
+    --color-text-inverse: #141416;
+
+    --color-accent: #479dff;           /*  6.1:1 on surface */
+    --color-accent-hover: #69b0ff;
+    --color-accent-active: #2e88f5;
+    --color-accent-subtle: rgba(71, 157, 255, 0.16);
+    --color-accent-border: rgba(71, 157, 255, 0.34);
+    --color-accent-on-solid: #0a1424;  /*  6.6:1 on accent */
+    --color-accent-on-subtle: #8cc4ff;
+    --color-focus-ring: rgba(71, 157, 255, 0.36);
+
+    --color-status-safe-bg: rgba(52, 199, 105, 0.14);
+    --color-status-safe-border: rgba(52, 199, 105, 0.30);
+    --color-status-safe-fg: #6ee7a0;
+    --color-status-safe-dot: #38c66a;
+
+    --color-status-caution-bg: rgba(245, 181, 56, 0.15);
+    --color-status-caution-border: rgba(245, 181, 56, 0.30);
+    --color-status-caution-fg: #f7c966;
+    --color-status-caution-dot: #e8ad36;
+
+    --color-status-protected-bg: rgba(242, 109, 104, 0.15);
+    --color-status-protected-border: rgba(242, 109, 104, 0.32);
+    --color-status-protected-fg: #f89894;
+    --color-status-protected-dot: #ec6e69;
+
+    --color-status-info-bg: rgba(71, 157, 255, 0.15);
+    --color-status-info-border: rgba(71, 157, 255, 0.32);
+    --color-status-info-fg: #8cc4ff;
+    --color-status-info-dot: #479dff;
+
+    --color-meter-track: rgba(255, 255, 255, 0.09);
+    --color-meter-primary: #479dff;
+    --color-meter-secondary: #2d5f9e;
+    --color-meter-system: #5e606b;
+    --color-meter-caution: #e8ad36;
+    --color-meter-danger: #ec6e69;
+
+    --shadow-screen-hero:
+      0 24px 56px rgba(0, 0, 0, 0.58),
+      0 0 0 1px rgba(255, 255, 255, 0.12);
+    --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --shadow-modal: 0 28px 68px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(255, 255, 255, 0.10);
+    --shadow-kbd: 0 1px 0 rgba(0, 0, 0, 0.50);
+  }
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg-window: #141416;
+  --color-bg-surface: #1c1c1f;
+  --color-bg-surface-muted: #242429;
+  --color-bg-hover: rgba(255, 255, 255, 0.055);
+  --color-bg-active: rgba(255, 255, 255, 0.10);
+  --color-bg-nav-active: rgba(255, 255, 255, 0.11);
+  --color-bg-selected: rgba(71, 157, 255, 0.16);
+  --color-bg-input: #17171a;
+  --color-bg-kbd: #2a2a31;
+  --color-bg-overlay: rgba(0, 0, 0, 0.52);
+  --color-bg-screen-stage: #0d0f14;
+
+  --color-glass-bg: linear-gradient(
+    160deg,
+    rgba(44, 46, 54, 0.66) 0%,
+    rgba(28, 29, 34, 0.58) 100%
+  );
+  --color-glass-bg-solid-fallback: #1f1f24;
+  --color-glass-pill-bg: rgba(42, 43, 50, 0.66);
+  --color-glass-pill-fallback: #26262c;
+  --shadow-glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.04),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.09);
+  --shadow-glass:
+    0 12px 32px rgba(0, 0, 0, 0.44),
+    0 1px 3px rgba(0, 0, 0, 0.36),
+    0 0 0 0.5px rgba(0, 0, 0, 0.50);
+
+  --color-control-solid: rgba(46, 46, 53, 0.90);
+  --color-control-solid-border: rgba(255, 255, 255, 0.09);
+  --bg-dpad-disc: radial-gradient(circle at 35% 24%, #3c3c44 0%, #2a2a30 68%, #222227 100%);
+  --bg-dpad-ok: radial-gradient(circle at 35% 24%, #44444d 0%, #2f2f36 100%);
+  --shadow-dpad-disc:
+    0 4px 14px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 0 0 0.75px rgba(255, 255, 255, 0.08);
+  --shadow-dpad-ok:
+    0 1px 4px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+
+  --color-border-subtle: rgba(255, 255, 255, 0.075);
+  --color-border-default: rgba(255, 255, 255, 0.10);
+  --color-border-strong: rgba(255, 255, 255, 0.22);
+  --color-border-focus: #479dff;
+
+  --color-text-primary: #f5f5f7;
+  --color-text-secondary: #aeaeb8;
+  --color-text-tertiary: #8e8e98;
+  --color-text-disabled: #5e5e68;
+  --color-text-inverse: #141416;
+
+  --color-accent: #479dff;
+  --color-accent-hover: #69b0ff;
+  --color-accent-active: #2e88f5;
+  --color-accent-subtle: rgba(71, 157, 255, 0.16);
+  --color-accent-border: rgba(71, 157, 255, 0.34);
+  --color-accent-on-solid: #0a1424;
+  --color-accent-on-subtle: #8cc4ff;
+  --color-focus-ring: rgba(71, 157, 255, 0.36);
+
+  --color-status-safe-bg: rgba(52, 199, 105, 0.14);
+  --color-status-safe-border: rgba(52, 199, 105, 0.30);
+  --color-status-safe-fg: #6ee7a0;
+  --color-status-safe-dot: #38c66a;
+
+  --color-status-caution-bg: rgba(245, 181, 56, 0.15);
+  --color-status-caution-border: rgba(245, 181, 56, 0.30);
+  --color-status-caution-fg: #f7c966;
+  --color-status-caution-dot: #e8ad36;
+
+  --color-status-protected-bg: rgba(242, 109, 104, 0.15);
+  --color-status-protected-border: rgba(242, 109, 104, 0.32);
+  --color-status-protected-fg: #f89894;
+  --color-status-protected-dot: #ec6e69;
+
+  --color-status-info-bg: rgba(71, 157, 255, 0.15);
+  --color-status-info-border: rgba(71, 157, 255, 0.32);
+  --color-status-info-fg: #8cc4ff;
+  --color-status-info-dot: #479dff;
+
+  --color-meter-track: rgba(255, 255, 255, 0.09);
+  --color-meter-primary: #479dff;
+  --color-meter-secondary: #2d5f9e;
+  --color-meter-system: #5e606b;
+  --color-meter-caution: #e8ad36;
+  --color-meter-danger: #ec6e69;
+
+  --shadow-screen-hero:
+    0 24px 56px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
+  --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-modal: 0 28px 68px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(255, 255, 255, 0.10);
+  --shadow-kbd: 0 1px 0 rgba(0, 0, 0, 0.50);
+}
+
+/* --------------------------------------------------------------------------
+ * 4. Tailwind CSS v4 Bridge (@theme inline)
+ * -------------------------------------------------------------------------- */
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  /* Surfaces */
+  --color-window: var(--color-bg-window);
+  --color-surface: var(--color-bg-surface);
+  --color-surface-muted: var(--color-bg-surface-muted);
+  --color-hover: var(--color-bg-hover);
+  --color-active: var(--color-bg-active);
+  --color-nav-active: var(--color-bg-nav-active);
+  --color-selected: var(--color-bg-selected);
+  --color-input: var(--color-bg-input);
+  --color-kbd: var(--color-bg-kbd);
+  --color-overlay: var(--color-bg-overlay);
+  --color-screen-stage: var(--color-bg-screen-stage);
+  --color-control-solid: var(--color-control-solid);
+
+  /* Borders */
+  --color-border-subtle: var(--color-border-subtle);
+  --color-border-default: var(--color-border-default);
+  --color-border-strong: var(--color-border-strong);
+  --color-border-focus: var(--color-border-focus);
+  --color-control-border: var(--color-control-solid-border);
+
+  /* Text */
+  --color-fg-primary: var(--color-text-primary);
+  --color-fg-secondary: var(--color-text-secondary);
+  --color-fg-tertiary: var(--color-text-tertiary);
+  --color-fg-disabled: var(--color-text-disabled);
+  --color-fg-inverse: var(--color-text-inverse);
+
+  /* Single Accent */
+  --color-accent: var(--color-accent);
+  --color-accent-hover: var(--color-accent-hover);
+  --color-accent-active: var(--color-accent-active);
+  --color-accent-subtle: var(--color-accent-subtle);
+  --color-accent-border: var(--color-accent-border);
+  --color-accent-on-solid: var(--color-accent-on-solid);
+  --color-accent-on-subtle: var(--color-accent-on-subtle);
+
+  /* Semantic Status */
+  --color-safe-bg: var(--color-status-safe-bg);
+  --color-safe-border: var(--color-status-safe-border);
+  --color-safe-fg: var(--color-status-safe-fg);
+  --color-safe-dot: var(--color-status-safe-dot);
+
+  --color-caution-bg: var(--color-status-caution-bg);
+  --color-caution-border: var(--color-status-caution-border);
+  --color-caution-fg: var(--color-status-caution-fg);
+  --color-caution-dot: var(--color-status-caution-dot);
+
+  --color-protected-bg: var(--color-status-protected-bg);
+  --color-protected-border: var(--color-status-protected-border);
+  --color-protected-fg: var(--color-status-protected-fg);
+  --color-protected-dot: var(--color-status-protected-dot);
+
+  --color-info-bg: var(--color-status-info-bg);
+  --color-info-border: var(--color-status-info-border);
+  --color-info-fg: var(--color-status-info-fg);
+  --color-info-dot: var(--color-status-info-dot);
+
+  /* Telemetry */
+  --color-meter-track: var(--color-meter-track);
+  --color-meter-primary: var(--color-meter-primary);
+  --color-meter-secondary: var(--color-meter-secondary);
+  --color-meter-system: var(--color-meter-system);
+  --color-meter-caution: var(--color-meter-caution);
+  --color-meter-danger: var(--color-meter-danger);
+
+  /* Concentric Radii */
+  --radius-control: var(--radius-sm);
+  --radius-nav: var(--radius-md);
+  --radius-panel: var(--radius-lg);
+  --radius-glass: var(--radius-xl);
+
+  /* Shadows */
+  --shadow-screen-hero: var(--shadow-screen-hero);
+  --shadow-segment: var(--shadow-segment);
+  --shadow-modal: var(--shadow-modal);
+}
+
+/* --------------------------------------------------------------------------
+ * 5. Liquid Glass Utility Classes + Opaque Accessibility Fallback
+ * -------------------------------------------------------------------------- */
+.liquid-glass {
+  background: var(--color-glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-glass-rim), var(--shadow-glass);
+}
+
+.glass-pill {
+  background: var(--color-glass-pill-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-glass-rim), var(--shadow-glass);
+}
+
+.dpad-disc {
+  background: var(--bg-dpad-disc);
+  box-shadow: var(--shadow-dpad-disc);
+}
+
+.dpad-ok {
+  background: var(--bg-dpad-ok);
+  box-shadow: var(--shadow-dpad-ok);
+}
+
+/* Strict opaque fallback when browser lacks backdrop-filter or user prefers reduced transparency */
+@supports not (backdrop-filter: blur(1px)) {
+  .liquid-glass {
+    background: var(--color-glass-bg-solid-fallback);
+  }
+  .glass-pill {
+    background: var(--color-glass-pill-fallback);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass {
+    background: var(--color-glass-bg-solid-fallback);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .glass-pill {
+    background: var(--color-glass-pill-fallback);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 6. Base Desktop Polish & Accessibility Primitives
+ * -------------------------------------------------------------------------- */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    background-color: var(--color-bg-window);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: var(--leading-normal);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow: hidden;
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+  }
+
+  kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 5px;
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-weight: var(--weight-medium);
+    line-height: 1;
+    color: var(--color-text-secondary);
+    background-color: var(--color-bg-kbd);
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-xs);
+    box-shadow: var(--shadow-kbd);
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.pressable {
+  transition:
+    transform var(--duration-instant) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+.pressable:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.scroll-pane {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

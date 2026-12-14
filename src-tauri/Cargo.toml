@@ -1,0 +1,39 @@
+[package]
+name = "tv-studio"
+version = "0.1.0"
+description = "Cross-platform desktop app for managing, debloating, sideloading, and controlling Android TV / Google TV over Wi-Fi."
+authors = ["TV Studio Contributors"]
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "tv_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["process", "net", "time", "sync", "rt", "macros", "io-util"] }
+local-ip-address = "0.6"
+mdns-sd = "0.13"
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+url = "2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

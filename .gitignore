@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build outputs
+dist/
+dist-ssr/
+*.local
+
+# Tauri & Rust
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/
+!src-tauri/binaries/.gitkeep
+src-tauri/resources/scrcpy-server*
+
+# Editor & OS
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# Signing keys & env (never commit!)
+*.key
+*.key.pub
+*.p12
+*.pfx
+*.pem
+.env
+.env.*
+!.env.example
+
+# Temporary / test artifacts
+*.tmp
+*.bak
+coverage/
