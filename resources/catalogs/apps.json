@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20",
+  "notes": "The catalog lists upstream distribution routes. Only reviewed GitHub release entries support direct installation. Review covers source and asset selection, not APK safety.",
+  "apps": [
+    {
+      "id": "smarttube",
+      "name": "SmartTube",
+      "packageId": "org.smarttube.stable",
+      "category": "video-streaming",
+      "summary": "Open-source ad-free YouTube client built for Android TV remotes.",
+      "description": "Lightweight TV-optimized video client supporting 4K/HDR playback, SponsorBlock integration, adjustable playback speed, and multi-account sign-in.",
+      "license": "MIT",
+      "githubRepo": "yuliskov/SmartTube",
+      "homepage": "https://github.com/yuliskov/SmartTube",
+      "officialDownloadUrl": "https://github.com/yuliskov/SmartTube/releases/latest",
+      "hasGithubReleaseApks": true,
+      "releaseChannel": "stable",
+      "assetMatching": {
+        "preferredPatterns": [
+          "^SmartTube_stable_.*\\.apk$"
+        ],
+        "excludePatterns": [
+          "beta",
+          "debug"
+        ],
+        "abiPatterns": {
+          "arm64-v8a": "arm64-v8a\\.apk$",
+          "armeabi-v7a": "armeabi-v7a\\.apk$",
+          "x86": "x86\\.apk$",
+          "universal": "universal\\.apk$"
+        }
+      },
+      "sha256Source": "github_release_digest_if_present",
+      "minAndroidSdk": 21,
+      "tvLeanbackNative": true,
+      "needsVerification": false,
+      "verifyNote": "Stable flavor in smarttubetv/build.gradle. Release 32.99s includes ARM, x86 and universal APKs."
+    },
+    {
+      "id": "projectivy-launcher",
+      "name": "Projectivy Launcher",
+      "packageId": "com.spocky.projengmenu",
+      "category": "launcher",
+      "summary": "Fast, ad-free customizable home screen replacement for Android TV & projectors.",
+      "description": "Clean launcher offering customizable app rows, dynamic wallpapers, parental controls, input shortcuts, and optional accessibility override for devices that lock the stock home screen.",
+      "license": "Proprietary",
+      "githubRepo": "spocky/miproja1",
+      "homepage": "https://github.com/spocky/miproja1",
+      "officialDownloadUrl": "https://github.com/spocky/miproja1/releases/latest",
+      "hasGithubReleaseApks": true,
+      "releaseChannel": "stable",
+      "assetMatching": {
+        "preferredPatterns": [
+          "^ProjectivyLauncher-.*-xda-release\\.apk$"
+        ],
+        "excludePatterns": [
+          "debug"
+        ],
+        "abiPatterns": {
+          "universal": "\\.apk$"
+        }
+      },
+      "sha256Source": "github_release_digest_if_present",
+      "minAndroidSdk": 23,
+      "tvLeanbackNative": true,
+      "needsVerification": false,
+      "verifyNote": "The publisher links com.spocky.projengmenu on Google Play and distributes ProjectivyLauncher-4.74-c101-xda-release.apk on GitHub."
+    },
+    {
+      "id": "flauncher",
+      "name": "FLauncher",
+      "packageId": "me.efesser.flauncher",
+      "category": "launcher",
+      "summary": "Minimal open-source Flutter-based launcher for Android TV.",
+      "description": "Open-source, ad-free launcher with simple category rows, custom wallpaper support, and fast remote navigation. Ideal lightweight fallback launcher.",
+      "license": "GPL-3.0-only",
+      "githubRepo": null,
+      "upstreamRepoUrl": "https://gitlab.com/flauncher/flauncher",
+      "homepage": "https://gitlab.com/flauncher/flauncher",
+      "officialDownloadUrl": "https://gitlab.com/flauncher/flauncher/-/releases",
+      "hasGithubReleaseApks": false,
+      "releaseChannel": "stable",
+      "assetMatching": null,
+      "sha256Source": "none",
+      "minAndroidSdk": 21,
+      "tvLeanbackNative": true,
+      "needsVerification": false,
+      "verifyNote": "The original etienn01 project redirects to the FLauncher group on GitLab. Use the official releases page."
+    },
+    {
+      "id": "aerial-views",
+      "name": "Aerial Views",
+      "packageId": "com.neilturner.aerialviews",
+      "category": "screensaver",
+      "summary": "4K HDR aerial video screensaver inspired by Apple TV.",
+      "description": "Replaces the default Android TV Ambient Mode with customizable 4K/Dolby Vision video streams, local media playback, clock/weather overlays, and OLED burn-in friendly controls.",
+      "license": "GPL-3.0",
+      "githubRepo": "theothernt/AerialViews",
+      "homepage": "https://github.com/theothernt/AerialViews",
+      "officialDownloadUrl": "https://github.com/theothernt/AerialViews/releases/latest",
+      "hasGithubReleaseApks": true,
+      "releaseChannel": "stable",
+      "assetMatching": {
+        "preferredPatterns": [
+          "^aerial-views-.*\\.apk$"
+        ],
+        "excludePatterns": [
+          "debug",
+          "unsigned"
+        ],
+        "abiPatterns": {
+          "universal": "\\.apk$"
+        }
+      },
+      "sha256Source": "github_release_digest_if_present",
+      "minAndroidSdk": 24,
+      "tvLeanbackNative": true,
+      "needsVerification": false,
+      "verifyNote": "Upstream app/build.gradle.kts specifies com.neilturner.aerialviews. Release 1.9.1 provides one APK."
+    },
+    {
+      "id": "vlc",
+      "name": "VLC for Android",
+      "packageId": "org.videolan.vlc",
+      "category": "media-player",
+      "summary": "Universal open-source media player supporting local files and network streams.",
+      "description": "Plays virtually any audio or video codec, SMB/NFS/DLNA network shares, subtitles, and playlists with a native Android TV interface.",
+      "license": "GPL-2.0-or-later",
+      "githubRepo": "videolan/vlc-android",
+      "homepage": "https://www.videolan.org/vlc/download-android.html",
+      "officialDownloadUrl": "https://download.videolan.org/pub/videolan/vlc-android/last/",
+      "fdroidId": "org.videolan.vlc",
+      "hasGithubReleaseApks": false,
+      "releaseChannel": "stable",
+      "assetMatching": null,
+      "sha256Source": "external_mirror",
+      "minAndroidSdk": 17,
+      "tvLeanbackNative": true,
+      "needsVerification": false,
+      "verifyNote": "VideoLAN hosts Android builds on its own download server. Select the device ABI there."
+    },
+    {
+      "id": "nova-video-player",
+      "name": "Nova Video Player",
+      "packageId": "org.courville.nova",
+      "category": "media-player",
+      "summary": "Open-source video player with automatic metadata scraping and SMB/UPnP support.",
+      "description": "TV-friendly media player featuring automatic poster/plot scraping, OpenSubtitles integration, hardware decoding, audio passthrough, and network share browsing.",
+      "license": "Apache-2.0",
+      "githubRepo": "nova-video-player/aos-AVP",
+      "homepage": "https://github.com/nova-video-player/aos-AVP",
+      "officialDownloadUrl": "https://github.com/nova-video-player/aos-AVP/releases/latest",
+      "hasGithubReleaseApks": true,
+      "releaseChannel": "stable",
+      "assetMatching": {
+        "preferredPatterns": [
+          "^org\\.courville\\.nova-.*-release\\.apk$"
+        ],
+        "excludePatterns": [
+          "debug",
+          "api",
+          "noamazon"
+        ],
+        "abiPatterns": {
+          "arm64-v8a": "-arm64-v8a-release\\.apk$",
+          "armeabi-v7a": "-armeabi-v7a-release\\.apk$",
+          "x86_64": "-x86_64-release\\.apk$",
+          "x86": "-x86-release\\.apk$",
+          "universal": "-universal-release\\.apk$"
+        }
+      },
+      "sha256Source": "github_release_digest_if_present",
+      "minAndroidSdk": 21,
+      "tvLeanbackNative": true,
+      "needsVerification": false,
+      "verifyNote": "Release v6.6.16 publishes four ABI-specific APKs and a universal build with a -release.apk suffix."
+    },
+    {
+      "id": "jellyfin-androidtv",
+      "name": "Jellyfin for Android TV",
+      "packageId": "org.jellyfin.androidtv",
+      "category": "media-server",
+      "summary": "Official open-source TV client for self-hosted Jellyfin media servers.",
+      "description": "Stream movies, shows, live TV, and music from your personal Jellyfin server with native Android TV navigation, direct play, and subtitle controls.",
+      "license": "GPL-2.0-only",
+      "githubRepo": "jellyfin/jellyfin-androidtv",
+      "homepage": "https://jellyfin.org",
+      "officialDownloadUrl": "https://github.com/jellyfin/jellyfin-androidtv/releases/latest",
+      "hasGithubReleaseApks": true,
+      "releaseChannel": "stable",
+      "assetMatching": {
+        "preferredPatterns": [
+          "^jellyfin-androidtv-v.*-release\\.apk$"
+        ],
+        "excludePatterns": [
+          "debug",
+          "\\.aab$"
+        ],
+        "abiPatterns": {
+          "universal": "-release\\.apk$"
+        }
+      },
+      "sha256Source": "github_release_digest_if_present",
+      "minAndroidSdk": 21,
+      "tvLeanbackNative": true,
+      "needsVerification": false,
+      "verifyNote": "Release v0.20.2 includes a release APK alongside debug and app bundle files."
+    },
+    {
+      "id": "kodi",
+      "name": "Kodi",
+      "packageId": "org.xbmc.kodi",
+      "category": "media-center",
+      "summary": "Full-featured open-source home theater media center.",
+      "description": "Powerful extensible media center supporting local libraries, network shares, PVR/live TV, skins, add-ons, and high-bitrate audio/video playback.",
+      "license": "GPL-2.0-or-later",
+      "githubRepo": "xbmc/xbmc",
+      "homepage": "https://kodi.tv",
+      "officialDownloadUrl": "https://kodi.tv/download/android/",
+      "hasGithubReleaseApks": false,
+      "releaseChannel": "stable",
+      "assetMatching": null,
+      "sha256Source": "external_mirror",
+      "minAndroidSdk": 21,
+      "tvLeanbackNative": true,
+      "needsVerification": false,
+      "verifyNote": "Choose the appropriate ARM build on the official Kodi Android download page."
+    }
+  ]
+}
