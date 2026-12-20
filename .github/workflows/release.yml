@@ -1,0 +1,282 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Create release as draft
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-tauri:
+    name: Build (${{ matrix.label }})
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS Apple Silicon (arm64)
+            os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: dmg
+          - label: macOS Intel (x64)
+            os: macos-latest
+            target: x86_64-apple-darwin
+            bundles: dmg
+          - label: Windows x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+          - label: Linux x64
+            os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb,rpm
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Linux system dependencies for Tauri v2
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libgtk-3-dev \
+            libxdo-dev \
+            patchelf
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Fetch official adb sidecar & scrcpy-server
+        run: node scripts/fetch-sidecars.mjs --target ${{ matrix.target }}
+
+      - name: Verify the bundled ADB executable
+        shell: bash
+        run: |
+          adb="src-tauri/binaries/adb-${{ matrix.target }}"
+          if [[ "$RUNNER_OS" == Windows ]]; then adb="$adb.exe"; fi
+          "$adb" version
+
+      # -----------------------------------------------------------------------
+      # Future Apple Developer Code Signing & Notarization (macOS)
+      # -----------------------------------------------------------------------
+      # To enable signed & notarized macOS builds, add these repository secrets:
+      #   APPLE_CERTIFICATE          (base64-encoded .p12 Developer ID cert)
+      #   APPLE_CERTIFICATE_PASSWORD (.p12 export password)
+      #   APPLE_SIGNING_IDENTITY     ("Developer ID Application: Name (TEAMID)")
+      #   APPLE_ID                   (Apple ID email)
+      #   APPLE_PASSWORD             (App-specific password for notarytool)
+      #   APPLE_TEAM_ID              (10-character Apple Team ID)
+      #
+      # Tauri v2 automatically reads APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD,
+      # APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD, and APPLE_TEAM_ID when
+      # present in the build step environment below.
+      #
+      # - name: Verify Apple signing configuration
+      #   if: runner.os == 'macOS' && env.APPLE_CERTIFICATE != ''
+      #   env:
+      #     APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      #   run: echo "Apple Developer signing secrets detected."
+
+      # -----------------------------------------------------------------------
+      # Future Windows Code Signing (EV / OV Certificate or Azure Trusted Signing)
+      # -----------------------------------------------------------------------
+      # To enable Windows code signing later, configure one of:
+      #   Option A (PFX / SignTool): set `bundle.windows.certificateThumbprint`
+      #     and `bundle.windows.timestampUrl` in tauri.conf.json, or pass a
+      #     custom `bundle.windows.signCommand`.
+      #   Option B (Azure Trusted Signing): install `Azure.CodeSigning.Dlib`
+      #     and configure `bundle.windows.signCommand` using:
+      #     AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET.
+      #
+      # - name: Import Windows code-signing certificate (placeholder)
+      #   if: runner.os == 'Windows' && env.WINDOWS_CERTIFICATE != ''
+      #   env:
+      #     WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      #     WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+      #   shell: pwsh
+      #   run: Write-Host "Configure Windows PFX or Azure Trusted Signing here."
+
+      - name: Generate Tauri v2 release config overlay
+        id: tauri_config
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const platform = process.platform === "win32" ? "windows" : process.platform;
+            const target = process.env.TARGET;
+            const resources = {
+              [`binaries/NOTICE-${platform}.txt`]: "platform-tools-NOTICE.txt",
+              "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
+              "resources/scrcpy-server.jar": "scrcpy-server.jar",
+              "../resources/catalogs/apps.json": "catalogs/apps.json",
+              "../resources/catalogs/debloat.json": "catalogs/debloat.json"
+            };
+            if (target.includes("windows")) {
+              resources["binaries/AdbWinApi.dll"] = "AdbWinApi.dll";
+              resources["binaries/AdbWinUsbApi.dll"] = "AdbWinUsbApi.dll";
+            }
+            const overlay = {
+              bundle: {
+                externalBin: ["binaries/adb"],
+                resources
+              }
+            };
+            const hasKey = Boolean(process.env.TAURI_SIGNING_PRIVATE_KEY);
+            const hasPubkey = Boolean(process.env.TAURI_UPDATER_PUBKEY);
+            if (hasKey && hasPubkey) {
+              overlay.bundle.createUpdaterArtifacts = true;
+              overlay.plugins = {
+                updater: {
+                  endpoints: [
+                    `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/latest/download/latest.json`
+                  ],
+                  pubkey: process.env.TAURI_UPDATER_PUBKEY
+                }
+              };
+              console.log("Updater signing enabled in release overlay.");
+            } else {
+              console.log("::warning::TAURI_SIGNING_PRIVATE_KEY or TAURI_UPDATER_PUBKEY not set; building without signed updater artifacts.");
+            }
+            const outPath = "src-tauri/tauri.release.conf.json";
+            fs.writeFileSync(outPath, JSON.stringify(overlay, null, 2) + "\n");
+            console.log("Wrote overlay:", outPath);
+            console.log(fs.readFileSync(outPath, "utf8"));
+          '
+          echo "config_path=src-tauri/tauri.release.conf.json" >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish Tauri release artifacts
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Avoid FUSE requirement when building AppImages inside Ubuntu CI runners
+          APPIMAGE_EXTRACT_AND_RUN: ${{ runner.os == 'Linux' && '1' || '' }}
+          # Generate a Tauri v2 updater signing key (minisign) with `npm run tauri signer generate`
+          # Set both TAURI_SIGNING_PRIVATE_KEY and TAURI_UPDATER_PUBKEY repository secrets to enable.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Uncomment when Apple Developer secrets are configured (see block above):
+          # APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          # APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          # APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          # APPLE_ID: ${{ secrets.APPLE_ID }}
+          # APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "TV Studio v__VERSION__"
+          releaseBody: |
+            See the assets below to download TV Studio for your platform.
+
+            - **macOS (Apple Silicon):** `*_aarch64.dmg`
+            - **macOS (Intel):** `*_x64.dmg`
+            - **Windows (x64):** `*-setup.exe` (NSIS) or `*.msi`
+            - **Linux (x64):** `*_amd64.AppImage`, `*_amd64.deb`, or `*.x86_64.rpm`
+
+            ### First-Launch Notes
+            Review the [installation instructions](https://github.com/${{ github.repository }}/blob/main/README.md#get-started) for your platform before opening an unsigned download.
+
+            See `THIRD_PARTY_NOTICES.md` for bundled open-source attributions (`adb`, `scrcpy-server`).
+          releaseDraft: ${{ github.event_name != 'workflow_dispatch' || inputs.draft }}
+          prerelease: true
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config ${{ steps.tauri_config.outputs.config_path }}
+          updaterJsonPreferNsis: true
+
+      - name: Check the Mac bundle signature and resources
+        if: runner.os == 'macOS'
+        run: |
+          images=(src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg)
+          mountpoint=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mountpoint" "${images[0]}"
+          trap 'hdiutil detach "$mountpoint"' EXIT
+          app="$mountpoint/TV Studio.app"
+          codesign --verify --deep --strict "$app"
+          test -x "$app/Contents/MacOS/adb"
+          test -s "$app/Contents/Resources/scrcpy-server.jar"
+          test -s "$app/Contents/Resources/catalogs/apps.json"
+          test -s "$app/Contents/Resources/catalogs/debloat.json"
+          test -s "$app/Contents/Resources/platform-tools-NOTICE.txt"
+
+      - name: Verify files inside the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem 'src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi' | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'tvstudio-extracted'
+          $result = Start-Process msiexec.exe -ArgumentList "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$dir`"" -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "MSI extraction failed ($($result.ExitCode))" }
+          $files = Get-ChildItem $dir -Recurse -File
+          foreach ($name in 'adb.exe','AdbWinApi.dll','AdbWinUsbApi.dll','scrcpy-server.jar','apps.json','debloat.json') {
+            if ($name -notin $files.Name) { throw "Missing $name" }
+          }
+          $adb = $files | Where-Object Name -eq 'adb.exe' | Select-Object -First 1
+          & $adb.FullName version
+          if ($LASTEXITCODE -ne 0) { throw "Packaged adb failed to launch" }
+
+      - name: Verify files inside the Debian package
+        if: runner.os == 'Linux'
+        run: |
+          dir=$(mktemp -d)
+          dpkg-deb -x src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb "$dir"
+          for file in adb scrcpy-server.jar apps.json debloat.json; do
+            test -s "$(find "$dir" -name "$file" -type f -print -quit)"
+          done
+          "$(find "$dir" -name adb -type f -print -quit)" version
+
+  upload-notices:
+    name: Upload THIRD_PARTY_NOTICES.md
+    needs: build-tauri
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Upload THIRD_PARTY_NOTICES.md to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" THIRD_PARTY_NOTICES.md --clobber

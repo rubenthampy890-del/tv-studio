@@ -197,7 +197,7 @@ pub async fn set_screensaver_or_wallpaper(
 
     let message = match mode {
         WallpaperMode::Wallpaper => format!(
-            "Saved {out_w}x{out_h} wallpaper to {REMOTE_WALLPAPER_PATH}. Note: stock Google TV Home ignores direct wallpaper APIs — select it inside Projectivy Launcher, FLauncher, or your launcher settings."
+            "Saved {out_w}x{out_h} wallpaper to {REMOTE_WALLPAPER_PATH}. Google TV Home does not apply custom wallpaper directly. Select the file in Projectivy Launcher, FLauncher, or your launcher settings."
         ),
         WallpaperMode::Screensaver => format!(
             "Saved {out_w}x{out_h} image to {REMOTE_WALLPAPER_PATH} for your screensaver. Point Aerial Views, Projectivy, or Google Photos Ambient Mode to the TVStudio folder."

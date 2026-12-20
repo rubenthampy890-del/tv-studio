@@ -25,8 +25,8 @@ pub const SCRCPY_ENV_VAR: &str = "TVSTUDIO_SCRCPY_SERVER";
 pub const REMOTE_SCRCPY_JAR_PATH: &str = "/data/local/tmp/tvstudio-scrcpy-server.jar";
 
 pub const SCRCPY_CODEC_H264: u32 = 0x6832_3634; // ASCII "h264"
-pub const SCRCPY_PACKET_FLAG_CONFIG: u64 = 1u64 << 63;
-pub const SCRCPY_PACKET_FLAG_KEY_FRAME: u64 = 1u64 << 62;
+pub const SCRCPY_PACKET_FLAG_CONFIG: u64 = 1u64 << 62;
+pub const SCRCPY_PACKET_FLAG_KEY_FRAME: u64 = 1u64 << 61;
 pub const SCRCPY_PACKET_PTS_MASK: u64 = SCRCPY_PACKET_FLAG_KEY_FRAME - 1;
 
 pub const DEFAULT_MAX_SIZE: u32 = 1280;
@@ -123,16 +123,31 @@ pub fn build_scrcpy_args(version: &str, config: &ScrcpyStreamConfig) -> Vec<Stri
         "send_device_meta=true".to_string(),
         "send_frame_meta=true".to_string(),
         "send_dummy_byte=true".to_string(),
-        "send_codec_meta=true".to_string(),
+        "send_stream_meta=true".to_string(),
     ]
 }
 
-/// Parses the 76-byte scrcpy video metadata block (64-byte device name + 4-byte codec id + 4-byte width + 4-byte height).
-/// Call this after consuming the 1-byte tunnel_forward dummy byte.
-pub fn parse_scrcpy_video_header(bytes: &[u8]) -> Result<ScrcpyVideoHeader, PreviewError> {
-    if bytes.len() < 76 {
+/// scrcpy 5.1 Streamer.writeSessionMeta emits a 12-byte record before the
+/// first config packet and again when the encoder restarts. It has no payload.
+fn session_size(header: &[u8; 12]) -> Result<Option<(u32, u32)>, PreviewError> {
+    if header[0] & 0x80 == 0 {
+        return Ok(None);
+    }
+    let width = u32::from_be_bytes(header[4..8].try_into().unwrap());
+    let height = u32::from_be_bytes(header[8..12].try_into().unwrap());
+    if width == 0 || height == 0 || width > 16384 || height > 16384 {
         return Err(PreviewError::Protocol(format!(
-            "scrcpy video header truncated: expected 76 bytes, got {}",
+            "Invalid scrcpy dimensions: {width}x{height}"
+        )));
+    }
+    Ok(Some((width, height)))
+}
+
+/// After the dummy byte, read device name (64), codec (4), and initial session (12).
+pub fn parse_scrcpy_video_header(bytes: &[u8]) -> Result<ScrcpyVideoHeader, PreviewError> {
+    if bytes.len() < 80 {
+        return Err(PreviewError::Protocol(format!(
+            "scrcpy video header truncated: expected 80 bytes, got {}",
             bytes.len()
         )));
     }
@@ -147,19 +162,13 @@ pub fn parse_scrcpy_video_header(bytes: &[u8]) -> Result<ScrcpyVideoHeader, Prev
         .to_string();
 
     let codec_id = u32::from_be_bytes([bytes[64], bytes[65], bytes[66], bytes[67]]);
-    let width = u32::from_be_bytes([bytes[68], bytes[69], bytes[70], bytes[71]]);
-    let height = u32::from_be_bytes([bytes[72], bytes[73], bytes[74], bytes[75]]);
-
     if codec_id != SCRCPY_CODEC_H264 {
         return Err(PreviewError::Protocol(format!(
             "Unsupported scrcpy video codec id: 0x{codec_id:08x} (expected h264 / 0x{SCRCPY_CODEC_H264:08x})"
         )));
     }
-    if width == 0 || height == 0 {
-        return Err(PreviewError::Protocol(format!(
-            "Invalid scrcpy video dimensions: {width}x{height}"
-        )));
-    }
+    let (width, height) = session_size(bytes[68..80].try_into().unwrap())?
+        .ok_or_else(|| PreviewError::Protocol("Missing initial scrcpy session metadata".into()))?;
 
     Ok(ScrcpyVideoHeader {
         device_name,
@@ -386,7 +395,7 @@ impl PreparedScrcpySession {
 }
 
 /// Pushes `scrcpy-server.jar`, sets up `adb forward`, starts `app_process`, connects,
-/// and reads the initial dummy byte + 76-byte video header.
+/// and reads the initial dummy byte + 80-byte video header.
 /// On any failure, cleans up all remote/local resources before returning the error.
 pub async fn prepare_scrcpy_session(
     runner: &AdbRunner,
@@ -540,8 +549,8 @@ pub async fn prepare_scrcpy_session(
         }
     };
 
-    // 5. Read 76-byte video metadata header (64-byte name + codec + width + height)
-    let mut header_buf = [0u8; 76];
+    // 5. Read the scrcpy 5.1 stream header and initial session metadata
+    let mut header_buf = [0u8; 80];
     match tokio::time::timeout(HEADER_READ_TIMEOUT, stream.read_exact(&mut header_buf)).await {
         Ok(Ok(_)) => {}
         Ok(Err(err)) => {
@@ -591,8 +600,8 @@ pub async fn run_scrcpy_stream(
     on_state: PreviewStateCallback,
     on_frame: PreviewFrameCallback,
 ) {
-    let width = prepared.header.width;
-    let height = prepared.header.height;
+    let mut width = prepared.header.width;
+    let mut height = prepared.header.height;
     let device_name = prepared.header.device_name.clone();
 
     on_state(PreviewStateEvent {
@@ -637,6 +646,17 @@ pub async fn run_scrcpy_stream(
             break;
         }
 
+        match session_size(&frame_hdr_buf) {
+            Ok(Some(size)) => {
+                (width, height) = size;
+                continue;
+            }
+            Ok(None) => {}
+            Err(err) => {
+                exit_state = (PreviewStateKind::Error, Some(err.to_string()));
+                break;
+            }
+        }
         let frame_hdr = match parse_scrcpy_frame_header(&frame_hdr_buf) {
             Ok(h) => h,
             Err(err) => {
@@ -776,12 +796,13 @@ mod tests {
 
     #[test]
     fn parses_valid_scrcpy_video_header() {
-        let mut buf = [0u8; 76];
+        let mut buf = [0u8; 80];
         let name = b"Chromecast HD";
         buf[..name.len()].copy_from_slice(name);
         buf[64..68].copy_from_slice(&SCRCPY_CODEC_H264.to_be_bytes());
-        buf[68..72].copy_from_slice(&1280u32.to_be_bytes());
-        buf[72..76].copy_from_slice(&720u32.to_be_bytes());
+        buf[68] = 0x80;
+        buf[72..76].copy_from_slice(&1280u32.to_be_bytes());
+        buf[76..80].copy_from_slice(&720u32.to_be_bytes());
 
         let parsed = parse_scrcpy_video_header(&buf).unwrap();
         assert_eq!(parsed.device_name, "Chromecast HD");
@@ -794,22 +815,35 @@ mod tests {
     fn rejects_invalid_scrcpy_video_header() {
         assert!(parse_scrcpy_video_header(&[0u8; 10]).is_err());
 
-        let mut bad_codec = [0u8; 76];
+        let mut bad_codec = [0u8; 80];
         bad_codec[64..68].copy_from_slice(b"hevc");
-        bad_codec[68..72].copy_from_slice(&1280u32.to_be_bytes());
-        bad_codec[72..76].copy_from_slice(&720u32.to_be_bytes());
+        bad_codec[68] = 0x80;
+        bad_codec[72..76].copy_from_slice(&1280u32.to_be_bytes());
+        bad_codec[76..80].copy_from_slice(&720u32.to_be_bytes());
         assert!(parse_scrcpy_video_header(&bad_codec).is_err());
 
-        let mut zero_dim = [0u8; 76];
+        let mut zero_dim = [0u8; 80];
         zero_dim[64..68].copy_from_slice(&SCRCPY_CODEC_H264.to_be_bytes());
+        zero_dim[68] = 0x80;
         assert!(parse_scrcpy_video_header(&zero_dim).is_err());
+    }
+
+    #[test]
+    fn distinguishes_resize_records_from_h264_packets() {
+        let resize = [0x80, 0, 0, 1, 0, 0, 5, 0, 0, 0, 2, 208];
+        assert_eq!(session_size(&resize).unwrap(), Some((1280, 720)));
+        for flags in [0, 0x40, 0x20] {
+            let mut packet = [0; 12];
+            packet[0] = flags;
+            assert_eq!(session_size(&packet).unwrap(), None);
+        }
     }
 
     #[test]
     fn parses_scrcpy_frame_header_flags_and_pts() {
         let mut hdr = [0u8; 12];
         let pts: u64 = 123_456;
-        let pts_flags = SCRCPY_PACKET_FLAG_KEY_FRAME | pts;
+        let pts_flags = (1u64 << 61) | pts;
         hdr[0..8].copy_from_slice(&pts_flags.to_be_bytes());
         hdr[8..12].copy_from_slice(&4096u32.to_be_bytes());
 
@@ -819,7 +853,7 @@ mod tests {
         assert!(parsed.is_key_frame);
         assert_eq!(parsed.packet_size, 4096);
 
-        let cfg_flags = SCRCPY_PACKET_FLAG_CONFIG;
+        let cfg_flags = 1u64 << 62;
         hdr[0..8].copy_from_slice(&cfg_flags.to_be_bytes());
         hdr[8..12].copy_from_slice(&32u32.to_be_bytes());
         let parsed_cfg = parse_scrcpy_frame_header(&hdr).unwrap();

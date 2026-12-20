@@ -50,6 +50,38 @@ pub fn mdns_entry_to_discovered(entry: &MdnsServiceEntry) -> DiscoveredDevice {
     }
 }
 
+/// The ADB daemon may have cached a service before our short browse began.
+/// Accept only the two Wireless Debugging service types and numeric endpoints.
+pub fn parse_adb_services(output: &str) -> Vec<DiscoveredDevice> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.split_whitespace();
+            let name = fields.next()?;
+            let source = match fields.next()?.trim_end_matches('.') {
+                "_adb-tls-connect._tcp" => DiscoverySource::MdnsConnect,
+                "_adb-tls-pairing._tcp" => DiscoverySource::MdnsPairing,
+                _ => return None,
+            };
+            let addr = fields.next()?.parse::<std::net::SocketAddr>().ok()?;
+            let ip = addr.ip();
+            if addr.port() == 0 || ip.is_unspecified() || ip.is_loopback() || ip.is_multicast() {
+                return None;
+            }
+            Some(DiscoveredDevice {
+                host: ip.to_string(),
+                port: addr.port(),
+                source,
+                suggested_mode: ConnectionMode::WirelessTls,
+                service_name: Some(name.chars().take(MAX_MDNS_PROP_LEN).collect()),
+                model_hint: None,
+                latency_ms: None,
+            })
+        })
+        .take(MAX_MDNS_SERVICES)
+        .collect()
+}
+
 /// Browses `_adb-tls-connect._tcp.local.` and `_adb-tls-pairing._tcp.local.` via mDNS.
 /// All failures (restricted network, missing multicast, OS Local Network denial) are returned
 /// non-fatally inside `MdnsDiscoveryResult::warnings`.
@@ -241,6 +273,23 @@ fn handle_event(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_adb_wireless_services_and_skips_unrelated_or_invalid_rows() {
+        let devices = parse_adb_services(
+            "List of discovered mdns services
+adb-TV _adb-tls-connect._tcp. 192.0.2.7:35010
+adb-TV _adb-tls-pairing._tcp 192.0.2.7:37012
+other _http._tcp 192.0.2.3:80
+bad _adb-tls-connect._tcp 192.0.2.7:0
+bad _adb-tls-pairing._tcp invalid",
+        );
+        assert_eq!(devices.len(), 2);
+        assert_eq!(devices[0].source, DiscoverySource::MdnsConnect);
+        assert_eq!(devices[0].port, 35010);
+        assert_eq!(devices[1].source, DiscoverySource::MdnsPairing);
+        assert_eq!(devices[1].port, 37012);
+    }
 
     #[test]
     fn clamps_mdns_timeout() {

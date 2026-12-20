@@ -4,7 +4,7 @@
  * sidecar artifacts for TV Studio (Tauri v2).
  *
  * Zero external npm dependencies (uses Node 18+ built-in fetch, node:crypto,
- * node:fs, and platform archive extractor: unzip on POSIX, Expand-Archive on Windows).
+ * node:fs, and platform archive extractor: unzip on POSIX, tar.exe on Windows).
  *
  * Usage:
  *   node scripts/fetch-sidecars.mjs [options]
@@ -62,7 +62,7 @@ const SCRCPY_SHA256_BY_VERSION = {
 const MAX_REDIRECTS = 5;
 const PLATFORM_TOOLS_ALLOWED_HOSTS = new Set(["dl.google.com"]);
 const PLATFORM_TOOLS_MAX_BYTES = 100 * 1024 * 1024; // 100 MiB
-const PLATFORM_TOOLS_TIMEOUT_MS = 60_000;
+const PLATFORM_TOOLS_TIMEOUT_MS = 300_000;
 
 const SCRCPY_ALLOWED_HOSTS = new Set([
   "github.com",
@@ -338,39 +338,16 @@ function assertRegularExtractedFile(destDir, entry, fullPath) {
 }
 
 function extractZipEntries(zipPath, entries, destDir) {
+  // Extract only the requested files. Windows ships bsdtar with ZIP support.
   if (process.platform === "win32") {
-    // Use PowerShell Expand-Archive into a clean temp folder, then copy requested entries.
-    const extractDir = join(destDir, "_expanded");
-    mkdirSync(extractDir, { recursive: true });
-    const escapePs = (value) => value.replace(/'/g, "''");
-    execFileSync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        `Expand-Archive -LiteralPath '${escapePs(zipPath)}' -DestinationPath '${escapePs(extractDir)}' -Force`,
-      ],
-      { stdio: "inherit" }
-    );
-
-    const extracted = {};
-    for (const entry of entries) {
-      const normalized = entry.replace(/\//g, "\\");
-      const fullPath = join(extractDir, normalized);
-      if (!existsSync(fullPath)) {
-        throw new Error(`Expected archive entry not found: ${entry}`);
-      }
-      assertRegularExtractedFile(extractDir, entry, fullPath);
-      extracted[entry] = fullPath;
-    }
-    return extracted;
+    execFileSync("tar.exe", ["-xf", zipPath, "-C", destDir, ...entries], {
+      stdio: "inherit",
+    });
+  } else {
+    execFileSync("unzip", ["-oq", zipPath, ...entries, "-d", destDir], {
+      stdio: "inherit",
+    });
   }
-
-  // POSIX: extract only the explicit archive entries (prevents unexpected paths / zip-slip).
-  execFileSync("unzip", ["-oq", zipPath, ...entries, "-d", destDir], {
-    stdio: "inherit",
-  });
 
   const extracted = {};
   for (const entry of entries) {
@@ -409,12 +386,13 @@ async function fetchAdbForTargets(targets, options, tempRoot) {
 
   for (const [platform, items] of byPlatform.entries()) {
     const zipUrl = items[0].spec.zipUrl;
+    const notice = join(BINARIES_DIR, `NOTICE-${platform}.txt`);
     const neededItems = items.filter(({ spec }) => {
       const adbDest = join(BINARIES_DIR, spec.adbDestName);
       const extrasExist = spec.extraEntries.every((extra) =>
         existsSync(join(BINARIES_DIR, extra.destName))
       );
-      if (!options.force && existsSync(adbDest) && extrasExist) {
+      if (!options.force && existsSync(adbDest) && existsSync(notice) && extrasExist) {
         console.log(`Skipping existing adb sidecar for ${spec.adbDestName} (use --force to re-download).`);
         return false;
       }
@@ -447,7 +425,7 @@ async function fetchAdbForTargets(targets, options, tempRoot) {
     writeFileSync(zipPath, zipBuffer);
     console.log(`Downloaded ${formatBytes(zipBuffer.length)} (sha256: ${sha256Buffer(zipBuffer)})`);
 
-    const uniqueEntries = new Set();
+    const uniqueEntries = new Set(["platform-tools/NOTICE.txt"]);
     for (const { spec } of neededItems) {
       uniqueEntries.add(spec.adbArchiveEntry);
       for (const extra of spec.extraEntries) {
@@ -458,6 +436,7 @@ async function fetchAdbForTargets(targets, options, tempRoot) {
     const extractDir = join(tempRoot, `extract-${platform}`);
     mkdirSync(extractDir, { recursive: true });
     const extracted = extractZipEntries(zipPath, [...uniqueEntries], extractDir);
+    copyFileSync(extracted["platform-tools/NOTICE.txt"], notice);
 
     for (const { spec } of neededItems) {
       const adbDest = join(BINARIES_DIR, spec.adbDestName);
@@ -541,7 +520,7 @@ async function main() {
 
   const targets = resolveTargets(options.target);
   console.log(
-    `TV Studio sidecar setup (${options.dryRun ? "dry-run" : "live"}) — targets: ${targets.join(", ")}`
+    `TV Studio sidecar setup (${options.dryRun ? "dry-run" : "live"}) - targets: ${targets.join(", ")}`
   );
 
   const tempRoot = options.dryRun ? null : mkdtempSync(join(tmpdir(), "tv-studio-sidecars-"));

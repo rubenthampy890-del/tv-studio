@@ -137,10 +137,7 @@ pub fn check_abi_compatibility(
     supported_abis: &[String],
 ) -> (bool, String) {
     if detected_abis.is_empty() {
-        return (
-            true,
-            "Universal APK (no native libraries) — compatible with all TV CPUs.".to_string(),
-        );
+        return (true, "This APK has no CPU-specific libraries.".to_string());
     }
 
     if supported_abis.is_empty() {
@@ -157,7 +154,7 @@ pub fn check_abi_compatibility(
         .iter()
         .find(|dev_abi| detected_abis.iter().any(|apk_abi| apk_abi == *dev_abi))
     {
-        return (true, format!("Compatible — matched TV ABI {matched}."));
+        return (true, format!("This APK supports the TV ABI {matched}."));
     }
 
     (
@@ -280,7 +277,7 @@ pub async fn install_local_apk(
             &job_id,
             InstallPhase::Verifying,
             Some(30.0),
-            "Low TV storage detected — clearing app caches before install...",
+            "TV storage is low. Clearing app caches before installation...",
         );
         if let Ok(out) = runner
             .shell_allow_nonzero(&clean_serial, &["pm", "trim-caches", "999G"], TRIM_TIMEOUT)

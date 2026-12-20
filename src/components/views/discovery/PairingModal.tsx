@@ -10,7 +10,7 @@ import { AlertCircle, ShieldCheck } from "lucide-react";
 import { useDevice } from "../../../hooks/useDevice.tsx";
 import { useToast } from "../../../hooks/useToast.tsx";
 import { isValidHost, parsePort } from "../../../lib/format.ts";
-import { normalizeIpcError } from "../../../lib/ipc.ts";
+import { normalizeIpcError, pairDevice } from "../../../lib/ipc.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Modal } from "../../ui/Modal.tsx";
 
@@ -35,7 +35,7 @@ export function PairingModal({
   initialNickname,
   onConnected,
 }: PairingModalProps) {
-  const { pairAndMaybeConnect } = useDevice();
+  const { connect } = useDevice();
   const { pushToast } = useToast();
 
   const [host, setHost] = useState(initialHost);
@@ -46,7 +46,7 @@ export function PairingModal({
     initialConnectPort ? String(initialConnectPort) : ""
   );
   const [nickname, setNickname] = useState(initialNickname);
-  const [autoConnect, setAutoConnect] = useState(true);
+  const [paired, setPaired] = useState(false);
   const [digits, setDigits] = useState<string[]>(EMPTY_DIGITS);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -61,7 +61,7 @@ export function PairingModal({
     setNickname(initialNickname);
     setDigits(EMPTY_DIGITS);
     setErrorMessage(null);
-    setAutoConnect(true);
+    setPaired(false);
     const id = window.setTimeout(() => {
       if (initialHost && initialPairingPort) {
         digitRefs.current[0]?.focus();
@@ -156,59 +156,46 @@ export function PairingModal({
       setErrorMessage("Enter a valid TV IP address or hostname.");
       return;
     }
-    if (!parsedPairPort) {
-      setErrorMessage("Enter the pairing port shown on your TV (1–65535).");
+    if (!paired && (!parsedPairPort || code.length !== 6)) {
+      setErrorMessage("Enter the temporary pairing port and all six digits shown together on the TV.");
       return;
     }
-    if (!/^[0-9]{6}$/.test(code)) {
-      setErrorMessage("Enter all 6 digits from your TV pairing dialog.");
+    if ((paired || connectPort.trim()) && !parsedConnPort) {
+      setErrorMessage("Enter the connection port from the main Wireless debugging screen.");
       return;
     }
-    if (autoConnect && connectPort.trim() && !parsedConnPort) {
-      setErrorMessage("Connection port must be between 1 and 65535.");
+    if (parsedPairPort && parsedConnPort === parsedPairPort) {
+      setErrorMessage("Pairing and connection use different ports. Check the main Wireless debugging screen.");
       return;
     }
 
     setSubmitting(true);
     try {
-      const { paired, connectResult } = await pairAndMaybeConnect(
-        {
-          host: trimmedHost,
-          port: parsedPairPort,
-          code,
-        },
-        {
-          autoConnect: autoConnect && parsedConnPort !== null,
-          connectPort: parsedConnPort,
-          nickname: nickname.trim() || undefined,
-        }
-      );
-
-      if (!paired) {
-        setErrorMessage("Pairing was declined by the TV. Check the 6-digit code and try again.");
+      if (!paired && parsedPairPort) {
+        const result = await pairDevice({ host: trimmedHost, port: parsedPairPort, code });
         setDigits(EMPTY_DIGITS);
-        digitRefs.current[0]?.focus();
+        if (!result.success) {
+          setErrorMessage("Pairing was declined. Request a fresh code on the TV.");
+          return;
+        }
+        setPaired(true);
+      }
+      if (!parsedConnPort) return;
+      const result = await connect(
+        { host: trimmedHost, port: parsedConnPort, mode: "wireless_tls", setActive: true },
+        { nickname: nickname.trim() || undefined }
+      );
+      if (result.state !== "device") {
+        setErrorMessage("TV is " + result.state + ". Check the connection port and approve any prompt on the TV, then retry.");
         return;
       }
-
-      if (connectResult && connectResult.state === "device") {
-        pushToast({
-          tone: "success",
-          title: "TV paired and connected",
-          message: `Connected securely to ${trimmedHost}:${connectResult.port}.`,
-        });
-        onClose();
-        onConnected();
-      } else {
-        pushToast({
-          tone: "success",
-          title: "TV paired",
-          message: parsedConnPort
-            ? "Paired successfully. Use Connect if the TV didn't finish automatically."
-            : "Now enter the Wireless Debugging connection port (not the pairing port) to connect.",
-        });
-        onClose();
-      }
+      pushToast({
+        tone: "success",
+        title: "TV paired and connected",
+        message: `Connected to ${trimmedHost}:${parsedConnPort}.`,
+      });
+      onClose();
+      onConnected();
     } catch (err) {
       const norm = normalizeIpcError(err);
       setErrorMessage(norm.message);
@@ -224,13 +211,15 @@ export function PairingModal({
   return (
     <Modal
       open={open}
-      onClose={onClose}
-      title="Pair with Wireless Debugging"
-      description="Open Settings → Developer options → Wireless debugging → Pair device with pairing code."
+      onClose={() => { if (!submitting) onClose(); }}
+      title={paired ? "TV paired. Connect now" : "Pair with Wireless Debugging"}
+      description={paired
+        ? "Return to Wireless debugging on " + host + " and enter the port shown next to the IP address."
+        : "Open Wireless debugging → Pair device with pairing code. Use the temporary port shown alongside the code."}
       titleId="pairing-modal-title"
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
-        {/* Host & Pairing Port */}
+        {!paired && (<>
         <div className="grid grid-cols-3 gap-2.5">
           <div className="col-span-2">
             <label
@@ -288,13 +277,13 @@ export function PairingModal({
                 onKeyDown={(e) => handleDigitKeyDown(index, e)}
                 onPaste={handlePaste}
                 aria-label={`Pairing digit ${index + 1}`}
-                className="h-12 text-center rounded-[var(--radius-sm)] bg-control-solid border border-control-border focus:border-border-focus font-mono text-[20px] font-semibold text-fg-primary tabular"
+                className="min-w-0 w-full h-12 text-center rounded-[var(--radius-sm)] bg-control-solid border border-control-border focus:border-border-focus font-mono text-[20px] font-semibold text-fg-primary tabular"
               />
             ))}
           </div>
         </div>
 
-        {/* Optional Connect Port & Nickname */}
+        </>)}
         <div className="grid grid-cols-3 gap-2.5">
           <div className="col-span-2">
             <label
@@ -325,21 +314,17 @@ export function PairingModal({
               inputMode="numeric"
               value={connectPort}
               onChange={(e) => setConnectPort(e.target.value.replace(/\D/g, ""))}
-              placeholder="Optional"
+              placeholder={paired ? "Required" : "Optional"}
               className="w-full h-9 px-3 rounded-[var(--radius-sm)] bg-control-solid border border-control-border font-mono text-[13px] text-fg-primary placeholder:text-fg-tertiary tabular"
             />
           </div>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-[12px] text-fg-secondary cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={autoConnect}
-            onChange={(e) => setAutoConnect(e.target.checked)}
-            className="rounded accent-[var(--color-accent)]"
-          />
-          <span>Connect automatically after pairing</span>
-        </label>
+        {!paired && (
+          <p className="text-[12px] text-fg-secondary">
+            You can enter the separate connection port from the main Wireless debugging screen after pairing.
+          </p>
+        )}
 
         {errorMessage && (
           <div
@@ -361,7 +346,7 @@ export function PairingModal({
               Cancel
             </Button>
             <Button variant="primary" type="submit" disabled={submitting}>
-              {submitting ? "Pairing…" : "Pair TV"}
+              {paired ? (submitting ? "Connecting…" : "Connect") : (submitting ? "Pairing…" : "Pair TV")}
             </Button>
           </div>
         </div>

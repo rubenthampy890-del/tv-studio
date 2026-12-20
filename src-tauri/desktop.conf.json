@@ -1,0 +1,12 @@
+{
+  "bundle": {
+    "externalBin": ["binaries/adb"],
+    "resources": {
+      "binaries/NOTICE-darwin.txt": "platform-tools-NOTICE.txt",
+      "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
+      "resources/scrcpy-server.jar": "scrcpy-server.jar",
+      "../resources/catalogs/apps.json": "catalogs/apps.json",
+      "../resources/catalogs/debloat.json": "catalogs/debloat.json"
+    }
+  }
+}

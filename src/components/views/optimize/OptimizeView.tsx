@@ -253,7 +253,7 @@ export function OptimizeView({
                   )}
                 </div>
                 <p className="text-[12px] text-fg-secondary mt-0.5">
-                  Clears temporary app caches only — never signs you out or deletes apps, watchlists, or settings.
+                  Clears temporary files from app caches. Installed apps and settings stay in place.
                 </p>
               </div>
               <Button

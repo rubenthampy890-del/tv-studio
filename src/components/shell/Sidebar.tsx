@@ -89,7 +89,7 @@ export function Sidebar({
         }`}
       >
         <div className="flex flex-col gap-3 min-h-0">
-          {/* Drag spacer / App wordmark — extra top inset on macOS for native traffic lights */}
+          {/* Leave room for the macOS window controls above the wordmark. */}
           <div
             data-tauri-drag-region
             className={`flex items-center gap-2 select-none ${

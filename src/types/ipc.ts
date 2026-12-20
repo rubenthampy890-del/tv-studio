@@ -1,5 +1,5 @@
 /**
- * TV Studio — Milestone 1 IPC Contract Types
+ * TV Studio IPC types
  * Exact mirror of docs/IPC_CONTRACT.md (v1.0.0).
  */
 
@@ -236,7 +236,7 @@ export const IPC_EVENTS = {
   DEBLOAT_PROGRESS: "tv://debloat-progress",
 } as const;
 
-/* 6.1 Milestone 2 — Live Screen Preview & Remote Control */
+/* 6.1 Milestone 2 - Live Screen Preview & Remote Control */
 
 export type PreviewMode = "scrcpy" | "screencap_fallback";
 
@@ -314,7 +314,7 @@ export type RemoteKeyName =
 
 export type KeyCodeInput = number | RemoteKeyName | string;
 
-/* 6.2 Milestone 3 — Apps, Sideloader, App Hub, Debloater & Optimizer */
+/* 6.2 Milestone 3 - Apps, Sideloader, App Hub, Debloater & Optimizer */
 
 export type PackageRisk = "safe" | "caution" | "protected" | "unknown";
 export type RiskLevel = "safe" | "caution" | "protected";
@@ -478,7 +478,7 @@ export interface TrimCachesResult {
   freedBytes: number;
 }
 
-/* 6.3 Milestone 4 — Launcher, Wallpaper, Deep-Links & Diagnostics */
+/* 6.3 Milestone 4 - Launcher, Wallpaper, Deep-Links & Diagnostics */
 
 export interface LauncherApp {
   packageName: string;

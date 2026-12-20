@@ -22,7 +22,6 @@ import {
   onAdbWarning,
   onConnectionChanged,
   onDiscoveryDeviceFound,
-  pairDevice,
   reconnectSavedDevice,
   removeSavedDevice,
   saveDevice,
@@ -40,7 +39,6 @@ import type {
   DeviceTelemetry,
   DiscoveredDevice,
   IpcError,
-  PairRequest,
   SaveDeviceRequest,
   SavedDevice,
   SubnetInfo,
@@ -70,14 +68,6 @@ interface DeviceContextValue {
     request: ConnectRequest,
     saveOptions?: { nickname?: string | undefined; model?: string | null | undefined }
   ) => Promise<ConnectResult>;
-  pairAndMaybeConnect: (
-    pairReq: PairRequest,
-    options?: {
-      autoConnect?: boolean;
-      connectPort?: number | null;
-      nickname?: string | undefined;
-    }
-  ) => Promise<{ paired: boolean; connectResult: ConnectResult | null }>;
   switchActive: (serial: string) => Promise<ActiveConnection>;
   disconnectActive: (serial?: string | null) => Promise<void>;
   saveDeviceEntry: (request: SaveDeviceRequest) => Promise<SavedDevice>;
@@ -223,7 +213,11 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     setDiscoveryWarnings([]);
     setDiscoveredDevices([]);
     try {
-      const result = await discoverAll(3500);
+      const [result, attached] = await Promise.all([
+        discoverAll(4500),
+        listAdbDevices().catch(() => null),
+      ]);
+      if (attached) setLiveDevices(attached);
       setDiscoveredDevices((prev) => {
         let next = prev;
         for (const dev of result.devices) {
@@ -294,43 +288,6 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
       return result;
     },
     [refreshDevices, saveDeviceEntry]
-  );
-
-  const pairAndMaybeConnect = useCallback(
-    async (
-      pairReq: PairRequest,
-      options?: {
-        autoConnect?: boolean;
-        connectPort?: number | null;
-        nickname?: string | undefined;
-      }
-    ): Promise<{ paired: boolean; connectResult: ConnectResult | null }> => {
-      const pairResult = await pairDevice(pairReq);
-      if (!pairResult.success) {
-        return { paired: false, connectResult: null };
-      }
-
-      if (options?.autoConnect === false) {
-        return { paired: true, connectResult: null };
-      }
-
-      const targetPort = options?.connectPort ?? null;
-      if (!targetPort) {
-        return { paired: true, connectResult: null };
-      }
-
-      const connectResult = await connect(
-        {
-          host: pairReq.host,
-          port: targetPort,
-          mode: "wireless_tls",
-          setActive: true,
-        },
-        { nickname: options?.nickname }
-      );
-      return { paired: true, connectResult };
-    },
-    [connect]
   );
 
   const switchActive = useCallback(
@@ -520,7 +477,6 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
       refreshTelemetry,
       startDiscovery,
       connect,
-      pairAndMaybeConnect,
       switchActive,
       disconnectActive,
       saveDeviceEntry,
@@ -550,7 +506,6 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
       refreshTelemetry,
       startDiscovery,
       connect,
-      pairAndMaybeConnect,
       switchActive,
       disconnectActive,
       saveDeviceEntry,

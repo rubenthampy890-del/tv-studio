@@ -19,6 +19,7 @@ pub fn is_virtual_interface_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     lower.starts_with("docker")
         || lower.starts_with("br-")
+        || lower.starts_with("bridge")
         || lower.starts_with("veth")
         || lower.starts_with("virbr")
         || lower.starts_with("tun")
@@ -44,47 +45,35 @@ fn is_usable_lan_ipv4(ip: Ipv4Addr) -> bool {
         && !ip.is_broadcast()
 }
 
-/// Detects the machine's primary non-virtual, non-loopback LAN IPv4 address.
+fn select_lan_ipv4(ifaces: Vec<(String, IpAddr)>, routed: Option<IpAddr>) -> Option<Ipv4Addr> {
+    ifaces
+        .into_iter()
+        .filter_map(|(name, addr)| {
+            let IpAddr::V4(ip) = addr else { return None };
+            if is_virtual_interface_name(&name) || !is_usable_lan_ipv4(ip) {
+                return None;
+            }
+            Some(ip)
+        })
+        .min_by_key(|ip| (!ip.is_private(), Some(IpAddr::V4(*ip)) != routed))
+}
+
+/// On macOS local_ip() returns the first non-loopback interface, which
+/// can be a Thunderbolt bridge. Ask the kernel for its outgoing address
+/// with an unconnected UDP socket and a documentation IP. No packet is sent.
 pub fn detect_local_ipv4() -> Result<Ipv4Addr, String> {
-    if let Ok(ifaces) = local_ip_address::list_afinet_netifas() {
-        let mut preferred_private: Option<Ipv4Addr> = None;
-        let mut fallback_lan: Option<Ipv4Addr> = None;
-
-        for (name, addr) in ifaces {
-            if is_virtual_interface_name(&name) {
-                continue;
-            }
-            if let IpAddr::V4(v4) = addr {
-                if !is_usable_lan_ipv4(v4) {
-                    continue;
-                }
-                if v4.is_private() {
-                    if preferred_private.is_none() {
-                        preferred_private = Some(v4);
-                    }
-                } else if fallback_lan.is_none() {
-                    fallback_lan = Some(v4);
-                }
-            }
-        }
-
-        if let Some(ip) = preferred_private.or(fallback_lan) {
-            return Ok(ip);
-        }
-    }
-
-    let ip = local_ip_address::local_ip()
-        .map_err(|e| format!("Failed to detect local network interface: {e}"))?;
-    match ip {
-        IpAddr::V4(v4) if is_usable_lan_ipv4(v4) => Ok(v4),
-        IpAddr::V4(_) => Err(
-            "Detected IPv4 address is loopback or link-local only; connect to Wi-Fi or Ethernet."
-                .to_string(),
-        ),
-        IpAddr::V6(_) => {
-            Err("No active IPv4 network interface found for subnet scanning.".to_string())
-        }
-    }
+    let routed = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
+        .and_then(|socket| {
+            socket.connect((Ipv4Addr::new(192, 0, 2, 1), 9))?;
+            socket.local_addr()
+        })
+        .ok()
+        .map(|addr| addr.ip());
+    let ifaces = local_ip_address::list_afinet_netifas()
+        .map_err(|e| format!("Could not list network interfaces: {e}"))?;
+    select_lan_ipv4(ifaces, routed).ok_or_else(|| {
+        "No active LAN IPv4 address found. Connect to Wi-Fi or Ethernet and scan again.".into()
+    })
 }
 
 /// Parses a user-supplied IPv4 address or `/24` CIDR string into `(base_ipv4, cidr_string)`.
@@ -269,6 +258,23 @@ mod tests {
         assert_eq!(clamp_scan_timeout_ms(Some(10)), 100);
         assert_eq!(clamp_scan_timeout_ms(Some(99_999)), 5000);
         assert_eq!(clamp_scan_timeout_ms(Some(500)), 500);
+    }
+
+    #[test]
+    fn prefers_wifi_route_over_thunderbolt_and_vm_bridges() {
+        let wifi = Ipv4Addr::new(192, 168, 1, 42);
+        let ifaces = vec![
+            ("bridge0".into(), IpAddr::from([192, 168, 3, 1])),
+            ("bridge100".into(), IpAddr::from([192, 168, 2, 1])),
+            ("en0".into(), IpAddr::V4(wifi)),
+        ];
+        assert_eq!(select_lan_ipv4(ifaces.clone(), None), Some(wifi));
+        let mut multiple = ifaces;
+        multiple.insert(0, ("en3".into(), IpAddr::from([10, 0, 0, 9])));
+        assert_eq!(
+            select_lan_ipv4(multiple, Some(IpAddr::V4(wifi))),
+            Some(wifi)
+        );
     }
 
     #[test]

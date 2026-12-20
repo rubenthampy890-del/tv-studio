@@ -114,7 +114,7 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
   const h264DecoderRef = useRef<ScrcpyH264Decoder | null>(null);
   const pngDecodingRef = useRef(false);
   const pendingPngRef = useRef<BinaryPreviewFrame | null>(null);
-  const startingRef = useRef(false);
+  const firstFrameTimer = useRef<number | undefined>(undefined);
   const startSessionRef = useRef<
     (serial: string, modePref: PreferredPreviewMode) => Promise<void>
   >(async () => {});
@@ -130,6 +130,7 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
 
   // Only triggers React state updates when `hasFrame` flips or dimensions actually change
   const markFrameRendered = useCallback((width: number, height: number) => {
+    window.clearTimeout(firstFrameTimer.current);
     if (!hasFrameRef.current) {
       hasFrameRef.current = true;
       setHasFrame(true);
@@ -171,6 +172,7 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const stopCurrentSession = useCallback(async () => {
+    window.clearTimeout(firstFrameTimer.current);
     sessionGenRef.current += 1;
     if (activeChannelRef.current) {
       activeChannelRef.current.onmessage = () => {};
@@ -297,8 +299,8 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
 
   const startForSerial = useCallback(
     async (serial: string, modePref: PreferredPreviewMode) => {
-      if (!inTauri || startingRef.current) return;
-      startingRef.current = true;
+      if (!inTauri) return;
+      window.clearTimeout(firstFrameTimer.current);
       const startGen = sessionGenRef.current + 1;
       sessionGenRef.current = startGen;
       if (activeChannelRef.current) {
@@ -319,7 +321,7 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
       if (requestedMode === "scrcpy" && !isWebCodecsH264Supported()) {
         requestedMode = "screencap_fallback";
         webCodecsNotice =
-          "H.264 WebCodecs decoder unavailable in this WebView — using PNG snapshot mode.";
+          "This WebView cannot decode H.264. Using PNG snapshots.";
       }
 
       const frameChannel = new Channel<ArrayBuffer>();
@@ -347,6 +349,18 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
         sessionIdRef.current = res.sessionId;
         setSessionId(res.sessionId);
         setActiveMode(res.activeMode);
+        if (res.activeMode === "scrcpy") {
+          setPreviewState("streaming");
+          if (!hasFrameRef.current && modePref === "auto") {
+            firstFrameTimer.current = window.setTimeout(() => {
+              if (sessionGenRef.current !== startGen || hasFrameRef.current) return;
+              pushToast({ tone: "info", title: "No video frame received", message: "Trying PNG snapshots." });
+              void startSessionRef.current(serial, "screencap_fallback");
+            }, 6000);
+          }
+        } else {
+          setPreviewState("fallback");
+        }
         if (webCodecsNotice) {
           setStatusMessage(webCodecsNotice);
           setPreviewState("fallback");
@@ -365,8 +379,6 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
           title: "Screen preview unavailable",
           message: norm.message,
         });
-      } finally {
-        startingRef.current = false;
       }
     },
     [cleanupDecoder, handleBinaryFrame, inTauri, pushToast]

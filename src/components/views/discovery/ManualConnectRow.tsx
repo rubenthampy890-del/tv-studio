@@ -22,19 +22,21 @@ export function ManualConnectRow({
   const [mode, setMode] = useState<ConnectionMode>("legacy_tcp");
   const [error, setError] = useState<string | null>(null);
 
+  const endpoint = /^(?:\[([^\]]+)\]|([^:]+)):(\d{1,5})$/.exec(host.trim());
+  const address = endpoint?.[1] ?? endpoint?.[2] ?? host.trim();
+  const connectionPort = parsePort(endpoint?.[3] ?? port);
+
   const handleModeChange = (next: ConnectionMode) => {
     setMode(next);
     setError(null);
-    if (next === "legacy_tcp" && port.trim() === "") {
-      setPort("5555");
-    }
+    setPort(next === "legacy_tcp" ? "5555" : "");
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    const trimmedHost = host.trim();
-    const parsedPort = parsePort(port);
+    const trimmedHost = address;
+    const parsedPort = connectionPort;
 
     if (!isValidHost(trimmedHost)) {
       setError("Enter a valid IPv4 address, IPv6 address, or hostname.");
@@ -42,11 +44,6 @@ export function ManualConnectRow({
     }
     if (!parsedPort) {
       setError("Enter a valid port between 1 and 65535.");
-      return;
-    }
-
-    if (mode === "wireless_tls") {
-      onOpenPairing(trimmedHost, parsedPort);
       return;
     }
 
@@ -61,7 +58,7 @@ export function ManualConnectRow({
             Connect manually by IP
           </h3>
           <p className="text-[12px] text-fg-secondary mt-0.5">
-            Useful on guest Wi-Fi, VLANs, or when auto-discovery is blocked.
+            Enter the TV address, or paste its IP and port together.
           </p>
         </div>
         <SegmentedControl
@@ -92,6 +89,12 @@ export function ManualConnectRow({
               setHost(e.target.value);
               setError(null);
             }}
+            onBlur={() => {
+              if (endpoint?.[3]) {
+                setHost(address);
+                setPort(endpoint[3]);
+              }
+            }}
             placeholder="192.168.1.42"
             className="flex-1 min-w-[160px] h-8 px-3 rounded-[var(--radius-sm)] bg-input border border-border-default focus:border-border-focus font-mono text-[13px] text-fg-primary placeholder:text-fg-tertiary tabular"
           />
@@ -108,7 +111,7 @@ export function ManualConnectRow({
               setPort(e.target.value.replace(/\D/g, ""));
               setError(null);
             }}
-            placeholder="5555"
+            placeholder={mode === "legacy_tcp" ? "5555" : "Connect port"}
             className="w-[88px] h-8 px-2.5 rounded-[var(--radius-sm)] bg-input border border-border-default focus:border-border-focus font-mono text-[13px] text-fg-primary placeholder:text-fg-tertiary tabular"
           />
 
@@ -118,11 +121,7 @@ export function ManualConnectRow({
             disabled={connecting}
             className="shrink-0"
           >
-            {mode === "wireless_tls"
-              ? "Pair TV"
-              : connecting
-                ? "Connecting…"
-                : "Connect"}
+            {connecting ? "Connecting…" : "Connect"}
           </Button>
         </div>
 
@@ -139,17 +138,18 @@ export function ManualConnectRow({
             <span className="text-[11px] text-fg-tertiary">
               {mode === "legacy_tcp"
                 ? "Default port is 5555 for Android TV network debugging."
-                : "Android 11+ uses a temporary pairing port and 6-digit code."}
+                : "Use the port on the main Wireless debugging screen. Pair first on a new TV."}
             </span>
           )}
 
           <button
             type="button"
-            onClick={() => onOpenPairing(host.trim(), parsePort(port))}
+            disabled={connecting}
+            onClick={() => onOpenPairing(address, mode === "wireless_tls" ? connectionPort : null)}
             className="inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:text-accent-hover cursor-pointer"
           >
             <KeyRound className="w-3.5 h-3.5" strokeWidth={1.8} />
-            Enter 6-digit pairing code…
+            Pair with code…
           </button>
         </div>
       </form>

@@ -9,18 +9,19 @@ import { Skeleton } from "../../ui/Skeleton.tsx";
 
 interface DiscoveredListProps {
   onPairDevice: (device: DiscoveredDevice, matchingConnectPort: number | null) => void;
-  onConnectLegacy: (device: DiscoveredDevice) => Promise<void>;
+  onConnectDevice: (device: DiscoveredDevice) => Promise<void>;
   connectingEndpoint: string | null;
 }
 
 export function DiscoveredList({
   onPairDevice,
-  onConnectLegacy,
+  onConnectDevice,
   connectingEndpoint,
 }: DiscoveredListProps) {
   const {
     inTauri,
     discoveredDevices,
+    liveDevices,
     discoverySubnet,
     discoveryWarnings,
     discoveryDurationMs,
@@ -110,7 +111,7 @@ export function DiscoveredList({
           </>
         )}
 
-        {!scanning && discoveredDevices.length === 0 && (
+        {!scanning && discoveredDevices.length === 0 && !liveDevices.some((d) => d.state === "device") && (
           <div className="px-4 py-7 flex flex-col items-center text-center gap-2">
             <div className="w-9 h-9 rounded-full bg-surface-muted flex items-center justify-center text-fg-tertiary">
               <WifiOff className="w-4 h-4" strokeWidth={1.75} />
@@ -122,7 +123,7 @@ export function DiscoveredList({
             </div>
             <p className="text-[12px] text-fg-secondary max-w-[380px] leading-snug">
               {inTauri
-                ? "Make sure your TV is awake, on the same Wi-Fi network, VPN is off, and Wireless or Network debugging is turned on."
+                ? "Check Local Network access for TV Studio, then scan again with the TV’s pairing screen open. Both devices must be on the same network with debugging enabled."
                 : "Open the TV Studio desktop app to scan your local Wi-Fi and connect to Android TV or Google TV devices."}
             </p>
             <div className="mt-1">
@@ -180,8 +181,8 @@ export function DiscoveredList({
                 </div>
               </div>
 
-              <div className="shrink-0">
-                {isWireless ? (
+              <div className="flex gap-2 shrink-0">
+                {isWireless && (
                   <Button
                     variant={isPairingService ? "primary" : "solid"}
                     size="sm"
@@ -190,14 +191,15 @@ export function DiscoveredList({
                       onPairDevice(dev, connectPortByHost.get(dev.host) ?? null)
                     }
                   >
-                    {isPairingService ? "Pair TV" : "Connect / Pair"}
+                    {isPairingService ? "Pair TV" : "Pair"}
                   </Button>
-                ) : (
+                )}
+                {!isPairingService && (
                   <Button
                     variant="primary"
                     size="sm"
                     disabled={isBusy}
-                    onClick={() => void onConnectLegacy(dev)}
+                    onClick={() => void onConnectDevice(dev)}
                   >
                     {isBusy ? "Connecting…" : "Connect"}
                   </Button>

@@ -282,7 +282,7 @@ export function onAdbWarning(
   return safeListen<AdbWarningPayload>(IPC_EVENTS.ADB_WARNING, handler);
 }
 
-/* 6.1 Milestone 2 — Live Screen Preview & Remote Control */
+/* 6.1 Milestone 2 - Live Screen Preview & Remote Control */
 
 export function startScreenPreview(
   args: StartPreviewArgs,
@@ -370,7 +370,7 @@ export function onPreviewState(
   return safeListen<PreviewStateEvent>(IPC_EVENTS.PREVIEW_STATE, handler);
 }
 
-/* 6.2 Milestone 3 — Apps, Sideloader, App Hub, Debloater & Optimizer */
+/* 6.2 Milestone 3 - Apps, Sideloader, App Hub, Debloater & Optimizer */
 
 export function listInstalledPackages(
   includeDisabled = true,
@@ -526,7 +526,7 @@ export function trimCaches(
   });
 }
 
-/* 6.3 Milestone 4 — Launcher, Wallpaper, Deep-Links & Diagnostics */
+/* 6.3 Milestone 4 - Launcher, Wallpaper, Deep-Links & Diagnostics */
 
 export function listLaunchers(serial?: string | null): Promise<LauncherApp[]> {
   return safeInvoke<LauncherApp[]>("list_launchers", {

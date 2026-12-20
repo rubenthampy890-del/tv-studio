@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+  <title id="title">TV Studio</title>
+  <desc id="desc">A desktop remote for Android TV and Google TV. A silver remote sits beside a TV displaying a blue mountain landscape at dusk.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".25">
+      <stop stop-color="#091223"/><stop offset="1" stop-color="#122651"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#297aff" stop-opacity=".65"/><stop offset="1" stop-color="#297aff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sky" x2=".22" y2="1">
+      <stop stop-color="#1834bd"/><stop offset=".41" stop-color="#438aff"/>
+      <stop offset=".7" stop-color="#8cdaff"/><stop offset="1" stop-color="#ffd2b0"/>
+    </linearGradient>
+    <linearGradient id="metal" x2="1" y2="0">
+      <stop stop-color="#909eb9"/><stop offset=".08" stop-color="#f2f6ff"/>
+      <stop offset=".84" stop-color="#cdd8ed"/><stop offset="1" stop-color="#7584a5"/>
+    </linearGradient>
+    <clipPath id="screen"><rect x="682" y="51" width="380" height="214" rx="9"/></clipPath>
+    <clipPath id="edge"><rect width="1200" height="320" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#edge)">
+    <rect width="1200" height="320" fill="url(#night)"/>
+    <ellipse cx="893" cy="175" rx="445" ry="295" fill="url(#glow)"/>
+    <g stroke="#93caff" opacity=".13" fill="none">
+      <circle cx="880" cy="160" r="242"/><circle cx="880" cy="160" r="281"/><circle cx="880" cy="160" r="320"/>
+    </g>
+    <g font-family="Arial, Helvetica, sans-serif">
+      <path d="M70 79q16-15 32 0m-26 7q10-9 20 0" stroke="#77d3ff" fill="none" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="86" cy="93" r="3" fill="#77d3ff"/>
+      <text x="119" y="92" fill="#97d9ff" font-size="17" font-weight="bold" letter-spacing="4">DESKTOP REMOTE</text>
+      <text x="65" y="192" font-size="96" font-weight="bold" letter-spacing="-4" fill="#f7faff">TV Studio</text>
+      <text x="71" y="245" font-size="30" fill="#c0d7ff">Android TV and Google TV over Wi-Fi</text>
+    </g>
+    <ellipse cx="890" cy="287" rx="239" ry="9" fill="#061638" opacity=".42"/>
+    <path d="M746 268l-18 18h-11l15-18m274 0 18 18h11l-15-18" fill="#839bc3"/>
+    <rect x="673" y="42" width="398" height="232" rx="17" fill="#071125" stroke="#8295ba" stroke-width="2"/>
+    <g clip-path="url(#screen)">
+      <rect x="682" y="51" width="380" height="214" fill="url(#sky)"/>
+      <circle cx="947" cy="143" r="42" fill="#fff2cd"/>
+      <path fill="#688cec" d="M682 187l72-54 52 35 35-13 47 35 84-41 90 24v93H682Z"/>
+      <path fill="#325fe0" d="M682 147q30 2 75 30t98 33q43 0 91-29t116-47v132H682Z"/>
+      <path fill="#15399d" d="M682 172q47 30 123 37t141 29l116-29v57H682Z"/>
+      <path fill="#102562" d="M682 244q60-24 122-14t148-18 110-33v87H682Z"/>
+      <path fill="#0b183e" d="M682 218q62-3 145 24t235-14v38H682Z"/>
+      <g fill="#e7faff"><circle cx="754" cy="88" r="2"/><circle cx="802" cy="119" r="1.4"/><circle cx="859" cy="82" r="1.6"/><circle cx="1017" cy="110" r="1.7"/></g>
+    </g>
+    <rect x="865" y="268" width="14" height="2" rx="1" fill="#83caff"/>
+    <g transform="translate(1067 193) rotate(14)">
+      <rect x="-35" y="-99" width="70" height="205" rx="33" fill="#06112d" opacity=".4"/>
+      <rect x="-33" y="-104" width="66" height="204" rx="33" fill="url(#metal)" stroke="#dfeaff"/>
+      <circle cy="-83" r="6" fill="#ff645e"/>
+      <circle cy="-39" r="27" fill="#142347"/><circle cy="-39" r="14" fill="#364875" stroke="#0c1a3c" stroke-width="2"/>
+      <path d="M-3-59h6m-6 40h6m-23-23v6m40-6v6" stroke="#e2f1ff" stroke-width="2.4" stroke-linecap="round"/>
+      <g fill="#162747">
+        <circle cx="-13" cy="6" r="10"/><circle cx="13" cy="6" r="10"/>
+        <rect x="-23" y="25" width="20" height="48" rx="10"/><circle cx="13" cy="35" r="10"/><circle cx="13" cy="63" r="10"/>
+      </g>
+      <path d="M-10 6h-7l3-3m-3 3 3 3M9 6l4-4 4 4v4H9ZM-17 36h8m-4-4v8m-4 22h8m18-30v6l4-3ZM16 32v6m-7 25h8" fill="none" stroke="#f2f6ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

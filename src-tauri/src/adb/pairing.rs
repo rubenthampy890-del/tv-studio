@@ -401,43 +401,52 @@ pub async fn connect_device(
         .to_string();
     let lower = combined.to_ascii_lowercase();
 
-    let failed = output.exit_code != 0
-        || lower.contains("failed to connect")
-        || lower.contains("cannot connect")
-        || lower.contains("connection refused")
-        || lower.contains("unable to connect")
-        || lower.contains("failed to resolve")
-        || lower.contains("no route to host");
-
-    if failed {
-        return Err(AdbError::ConnectionFailed(if combined.is_empty() {
-            format!("Unable to connect to {endpoint}.")
-        } else {
-            combined
-        }));
+    let authentication_pending =
+        lower.contains("failed to authenticate") || lower.contains("unauthorized");
+    let connected = lower
+        .lines()
+        .any(|line| line.starts_with("connected to ") || line.starts_with("already connected to "));
+    if !authentication_pending && (output.exit_code != 0 || !connected) {
+        let hint = match request.mode {
+            ConnectionMode::WirelessTls => "Use the current IP and connection port on the main Wireless debugging screen. If this computer is new, pair with a code first.",
+            ConnectionMode::LegacyTcp => "Check that network debugging is enabled. If the TV shows Wireless debugging, use the port listed there.",
+        };
+        return Err(AdbError::ConnectionFailed(format!(
+            "Could not connect to {endpoint}. {hint} {combined}"
+        )));
     }
 
-    // Query `adb devices -l` to get exact authorization/online state.
-    let state = list_devices(runner)
-        .await
-        .ok()
-        .and_then(|devices| {
-            devices
-                .into_iter()
-                .find(|d| d.serial == endpoint)
-                .map(|d| d.state)
-        })
-        .unwrap_or_else(|| {
-            if lower.contains("unauthorized") {
-                AdbDeviceState::Unauthorized
-            } else if lower.contains("offline") {
-                AdbDeviceState::Offline
-            } else if lower.contains("connected to") {
-                AdbDeviceState::Device
-            } else {
-                AdbDeviceState::Unknown
-            }
-        });
+    // The transport may still be negotiating when adb connect returns.
+    // Never mark it online until the device list confirms it.
+    let mut state = AdbDeviceState::Unknown;
+    for attempt in 0..=4 {
+        if attempt > 0 {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+        }
+        state = list_devices(runner)
+            .await?
+            .into_iter()
+            .find(|d| d.serial == endpoint)
+            .map_or(AdbDeviceState::Unknown, |d| d.state);
+        if matches!(
+            state,
+            AdbDeviceState::Device | AdbDeviceState::Unauthorized | AdbDeviceState::Authorizing
+        ) {
+            break;
+        }
+    }
+    if state != AdbDeviceState::Device
+        && (authentication_pending
+            || matches!(
+                state,
+                AdbDeviceState::Unauthorized | AdbDeviceState::Authorizing
+            ))
+    {
+        if request.mode == ConnectionMode::WirelessTls {
+            return Err(AdbError::PairingFailed("The TV did not accept this computer. Choose Pair with code and use a fresh code and pairing port.".into()));
+        }
+        state = AdbDeviceState::Unauthorized;
+    }
 
     Ok(ConnectResult {
         success: matches!(

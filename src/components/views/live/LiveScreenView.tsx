@@ -252,7 +252,7 @@ export function LiveScreenView({
           theaterMode ? "max-w-[1280px]" : "max-w-[var(--stream-hero-max-width)]"
         }`}
       >
-        {/* Flat Hero 16:9 Stream Stage — strictly ZERO glass blur over video */}
+        {/* Keep the 16:9 video free of backdrop blur. */}
         <div
           className="w-full aspect-video rounded-[var(--radius-lg)] bg-screen-stage relative overflow-hidden flex items-center justify-center"
           style={{ boxShadow: "var(--shadow-screen-hero)" }}
@@ -329,7 +329,7 @@ export function LiveScreenView({
                   DRM Protected Content
                 </div>
                 <p className="mt-0.5 text-[11px] leading-snug text-white/75">
-                  Streaming apps like Netflix, Prime Video, or Disney+ block screen capture — this isn&apos;t a bug. Remote keys and text input continue to work.
+                  Some streaming apps block screen capture. You can still use the remote and send text.
                 </p>
               </div>
               <button

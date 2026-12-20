@@ -233,11 +233,11 @@ export function SettingsView() {
               </div>
               <div className="min-w-0">
                 <div className="text-[13px] font-medium text-fg-primary">
-                  Zero telemetry — 100% local network
+                  Device control stays on your local network
                 </div>
                 <p className="text-[12px] text-fg-secondary mt-0.5 leading-snug">
-                  No analytics, tracking, or cloud accounts. Pairing codes, LAN IPs,
-                  and serials are redacted from exported diagnostic reports.
+                  App Hub checks GitHub for releases on request. Diagnostic reports
+                  redact pairing codes, local IP addresses, and device serials.
                 </p>
               </div>
             </div>

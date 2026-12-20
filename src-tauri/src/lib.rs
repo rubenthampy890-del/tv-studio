@@ -431,12 +431,34 @@ async fn discover_mdns(
 #[tauri::command]
 async fn discover_all(
     app: AppHandle,
+    state: State<'_, AppState>,
     timeout_ms: Option<u64>,
 ) -> Result<DiscoveryResult, IpcError> {
     let cb = discovery_callback(&app);
-    let result = discovery::discover_all(timeout_ms, Some(cb))
-        .await
-        .map_err(|msg| IpcError::new(ErrorCode::DiscoveryFailed, msg, None, true))?;
+    let scan = discovery::discover_all(timeout_ms, Some(cb));
+    let cached = async {
+        let runner = state.adb_runner().ok()?;
+        let output = runner
+            .run_with_timeout(&["mdns", "services"], Duration::from_secs(3))
+            .await
+            .ok()?;
+        Some(discovery::mdns::parse_adb_services(&output.stdout))
+    };
+    let (scan, cached) = tokio::join!(scan, cached);
+    let extras = cached.unwrap_or_default();
+    let mut result = match scan {
+        Ok(result) => result,
+        Err(msg) if extras.is_empty() => {
+            return Err(IpcError::new(ErrorCode::DiscoveryFailed, msg, None, true))
+        }
+        Err(msg) => DiscoveryResult {
+            devices: Vec::new(),
+            subnet: None,
+            warnings: vec![msg],
+            duration_ms: 0,
+        },
+    };
+    result.devices = discovery::merge_discovered_devices(result.devices, extras);
     for warning in &result.warnings {
         emit_adb_warning(&app, ErrorCode::DiscoveryFailed, warning.clone());
     }
@@ -1165,8 +1187,7 @@ async fn reconnect_saved_device(
     .await
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
+pub fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -1177,52 +1198,65 @@ pub fn run() {
             app.manage(AppState::new(app_data_dir, resource_dir));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            get_adb_status,
-            scan_network,
-            discover_mdns,
-            discover_all,
-            pair_device,
-            connect_device,
-            disconnect_device,
-            list_adb_devices,
-            get_active_device,
-            set_active_device,
-            get_device_telemetry,
-            list_saved_devices,
-            save_device,
-            update_device_nickname,
-            remove_saved_device,
-            reconnect_saved_device,
-            start_screen_preview,
-            stop_screen_preview,
-            take_screenshot,
-            send_key_event,
-            send_text_input,
-            send_tap,
-            send_swipe,
-            list_installed_packages,
-            inspect_local_apk,
-            install_local_apk,
-            fetch_app_hub_catalog,
-            check_app_hub_updates,
-            download_and_install_app,
-            get_animation_scales,
-            set_animation_scales,
-            trim_caches,
-            get_debloat_catalog,
-            create_debloat_backup,
-            list_debloat_backups,
-            disable_packages,
-            enable_packages,
-            restore_debloat_backup,
-            list_launchers,
-            set_default_launcher,
-            restore_default_launcher,
-            set_screensaver_or_wallpaper,
-            launch_deep_link,
-            export_diagnostic_report,
-        ])
-        .run(tauri::generate_context!())
+}
+
+pub fn desktop_commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync {
+    tauri::generate_handler![
+        get_adb_status,
+        scan_network,
+        discover_mdns,
+        discover_all,
+        pair_device,
+        connect_device,
+        disconnect_device,
+        list_adb_devices,
+        get_active_device,
+        set_active_device,
+        get_device_telemetry,
+        list_saved_devices,
+        save_device,
+        update_device_nickname,
+        remove_saved_device,
+        reconnect_saved_device,
+        start_screen_preview,
+        stop_screen_preview,
+        take_screenshot,
+        send_key_event,
+        send_text_input,
+        send_tap,
+        send_swipe,
+        list_installed_packages,
+        inspect_local_apk,
+        install_local_apk,
+        fetch_app_hub_catalog,
+        check_app_hub_updates,
+        download_and_install_app,
+        get_animation_scales,
+        set_animation_scales,
+        trim_caches,
+        get_debloat_catalog,
+        create_debloat_backup,
+        list_debloat_backups,
+        disable_packages,
+        enable_packages,
+        restore_debloat_backup,
+        list_launchers,
+        set_default_launcher,
+        restore_default_launcher,
+        set_screensaver_or_wallpaper,
+        launch_deep_link,
+        export_diagnostic_report,
+    ]
+}
+
+pub fn desktop_context() -> tauri::Context<tauri::Wry> {
+    tauri::generate_context!()
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    desktop_builder()
+        .invoke_handler(desktop_commands())
+        .run(desktop_context())
         .expect("error while running TV Studio");
 }

@@ -105,7 +105,7 @@ export function CompactTelemetryStrip({
               className="flex items-center gap-2 cursor-pointer hover:opacity-85 transition-opacity"
               title={
                 lowSpace
-                  ? "Low storage space on /data — click to open Optimize"
+                  ? "Low storage on /data. Click to open Optimize."
                   : "View storage details"
               }
             >

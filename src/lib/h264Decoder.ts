@@ -198,7 +198,7 @@ export class ScrcpyH264Decoder {
           this.awaitingKeyframe = true;
           if (this.errorCount >= 3) {
             this.onFatalError(
-              err.message || "H.264 decoder failed repeatedly — switching to PNG fallback."
+              err.message || "H.264 decoding failed repeatedly. Switching to PNG snapshots."
             );
           }
         },

@@ -23,7 +23,8 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
   const {
     inTauri,
     activeDevice,
-    savedDevices,
+    liveDevices,
+    switchActive,
     discoveredDevices,
     connect,
     reconnectSaved,
@@ -88,7 +89,7 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
         { host, port, mode, setActive: true },
         options
       );
-      if (result.state === "unauthorized") {
+      if (result.state === "unauthorized" || result.state === "authorizing") {
         setUnauthState({ open: true, host, port, mode });
         return;
       }
@@ -103,7 +104,7 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
         pushToast({
           tone: "warning",
           title: "TV not ready yet",
-          message: `Device state: ${result.state}.`,
+          message: `TV is ${result.state}. Check the current port on the TV and scan again.`,
         });
       }
     } catch (err) {
@@ -128,7 +129,6 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
     matchingConnectPort: number | null
   ) => {
     if (dev.source === "mdns_connect") {
-      // Try direct TLS connect first for already-paired TVs; fall back to pairing modal
       setPairingState({
         open: true,
         host: dev.host,
@@ -162,7 +162,7 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
     setReconnectingId(dev.id);
     try {
       const res = await reconnectSaved(dev.id);
-      if (res.state === "unauthorized") {
+      if (res.state === "unauthorized" || res.state === "authorizing") {
         setUnauthState({
           open: true,
           host: dev.host,
@@ -170,6 +170,9 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
           mode: dev.lastMode,
         });
         return;
+      }
+      if (res.state !== "device") {
+        throw new Error("TV is " + res.state + ". Check the current connection port on the TV.");
       }
       pushToast({
         tone: "success",
@@ -205,16 +208,50 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
           Connect your TV
         </h1>
         <p className="text-[13px] text-fg-secondary leading-normal">
-          Discover Android TV or Google TV devices on your Wi-Fi — no terminal required.
+          Find an Android TV or Google TV on your Wi-Fi network.
         </p>
       </div>
 
-      <SetupGuideDisclosure defaultExpanded={savedDevices.length === 0} />
+      <SetupGuideDisclosure defaultExpanded={false} />
+
+      {liveDevices.filter((device) => device.state === "device").map((device) => (
+        <button
+          type="button"
+          key={device.serial}
+          className="flex items-center justify-between gap-3 p-3 text-[13px] rounded-[var(--radius-md)] border border-border-default bg-control-solid hover:bg-hover"
+          onClick={async () => {
+            try {
+              const active = await switchActive(device.serial);
+              if (active.state !== "device") throw new Error("TV is " + active.state);
+              onConnected();
+            } catch (error) {
+              pushToast({ tone: "error", title: "Cannot open TV", message: normalizeIpcError(error).message });
+            }
+          }}
+        >
+          <span className="truncate">{device.model ?? device.serial} · Connected via ADB</span>
+          <span className="text-accent shrink-0">Open TV</span>
+        </button>
+      ))}
+
+      <ManualConnectRow
+        onConnect={(host, port, mode) => handleConnect(host, port, mode)}
+        onOpenPairing={(host, port) =>
+          setPairingState({
+            open: true,
+            host,
+            pairingPort: null,
+            connectPort: port,
+            nickname: "",
+          })
+        }
+        connecting={connectingEndpoint !== null}
+      />
 
       <DiscoveredList
         onPairDevice={handleDiscoveredPair}
-        onConnectLegacy={(dev) =>
-          handleConnect(dev.host, dev.port, "legacy_tcp", {
+        onConnectDevice={(dev) =>
+          handleConnect(dev.host, dev.port, dev.suggestedMode, {
             model: dev.modelHint,
             nickname: dev.modelHint ?? undefined,
           })
@@ -225,20 +262,6 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
       <SavedDevicesList
         onReconnect={handleReconnectSaved}
         reconnectingId={reconnectingId}
-      />
-
-      <ManualConnectRow
-        onConnect={(host, port, mode) => handleConnect(host, port, mode)}
-        onOpenPairing={(host, port) =>
-          setPairingState({
-            open: true,
-            host,
-            pairingPort: port,
-            connectPort: null,
-            nickname: "",
-          })
-        }
-        connecting={connectingEndpoint !== null}
       />
 
       <PairingModal

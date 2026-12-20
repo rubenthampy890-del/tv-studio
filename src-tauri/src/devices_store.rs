@@ -292,18 +292,16 @@ impl DevicesStore {
 fn rename_with_retry(src: &Path, dst: &Path) -> std::io::Result<()> {
     #[cfg(windows)]
     {
-        let mut last_err = None;
         for delay_ms in [15u64, 40, 80, 150] {
             match fs::rename(src, dst) {
                 Ok(()) => return Ok(()),
                 Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => {
-                    last_err = Some(err);
                     std::thread::sleep(std::time::Duration::from_millis(delay_ms));
                 }
                 Err(err) => return Err(err),
             }
         }
-        return fs::rename(src, dst).or_else(|e| Err(last_err.unwrap_or(e)));
+        fs::rename(src, dst)
     }
     #[cfg(not(windows))]
     {
