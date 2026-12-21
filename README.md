@@ -6,6 +6,7 @@
   <a href="https://github.com/rubenthampy890-del/tv-studio/actions/workflows/ci.yml"><img src="https://github.com/rubenthampy890-del/tv-studio/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="#get-started"><img src="https://img.shields.io/badge/v0.1.0-preview-2264cc" alt="v0.1.0 preview"></a>
   <a href="#development"><img src="https://img.shields.io/badge/Tauri_2-Rust_%2B_React_19-167585" alt="Tauri 2 with Rust and React 19"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNA--1.0-b42335" alt="MITNA-1.0 license"></a>
 </p>
 
 <p align="center">
@@ -142,4 +143,10 @@ The Unix integration test exercises a simulated ADB process and a loopback scrcp
 
 </details>
 
-[IPC and video frames](docs/IPC_CONTRACT.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[IPC and video frames](docs/IPC_CONTRACT.md)
+
+## License
+
+TV Studio uses the [MIT + NO ANTHROPIC License (MITNA-1.0)](LICENSE). Section 2 excludes Anthropic and related parties. It also prohibits processing the project through Claude, Claude Code, or other tools that send it to Anthropic models.
+
+Bundled tools such as ADB and scrcpy retain their [own licenses](THIRD_PARTY_NOTICES.md).

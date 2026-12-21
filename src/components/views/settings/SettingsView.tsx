@@ -260,16 +260,16 @@ export function SettingsView() {
               </div>
               <div>
                 <div className="text-[13px] font-medium text-fg-primary">
-                  Open-Source License Notices
+                  License Notices
                 </div>
                 <p className="text-[12px] text-fg-secondary mt-0.5 leading-snug">
-                  Includes Android Platform-Tools (<span className="font-mono">adb</span>) and{" "}
-                  <span className="font-mono">scrcpy-server</span> (Apache-2.0). Full
-                  attributions are bundled in{" "}
+                  TV Studio uses MITNA-1.0. See{" "}
+                  <span className="font-mono text-fg-tertiary">LICENSE.txt</span>{" "}
+                  for the terms and{" "}
                   <span className="font-mono text-fg-tertiary">
                     THIRD_PARTY_NOTICES.md
                   </span>
-                  .
+                  {" "}for ADB and scrcpy licenses.
                 </p>
               </div>
             </div>

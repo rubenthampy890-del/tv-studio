@@ -148,6 +148,7 @@ jobs:
             const target = process.env.TARGET;
             const resources = {
               [`binaries/NOTICE-${platform}.txt`]: "platform-tools-NOTICE.txt",
+              "../LICENSE": "LICENSE.txt",
               "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
               "resources/scrcpy-server.jar": "scrcpy-server.jar",
               "../resources/catalogs/apps.json": "catalogs/apps.json",
@@ -217,7 +218,7 @@ jobs:
             ### First-Launch Notes
             Review the [installation instructions](https://github.com/${{ github.repository }}/blob/main/README.md#get-started) for your platform before opening an unsigned download.
 
-            See `THIRD_PARTY_NOTICES.md` for bundled open-source attributions (`adb`, `scrcpy-server`).
+            TV Studio uses MITNA-1.0. See `LICENSE.txt` in the app bundle for the terms and `THIRD_PARTY_NOTICES.md` for ADB and scrcpy licenses.
           releaseDraft: ${{ github.event_name != 'workflow_dispatch' || inputs.draft }}
           prerelease: true
           args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config ${{ steps.tauri_config.outputs.config_path }}
@@ -237,6 +238,7 @@ jobs:
           test -s "$app/Contents/Resources/catalogs/apps.json"
           test -s "$app/Contents/Resources/catalogs/debloat.json"
           test -s "$app/Contents/Resources/platform-tools-NOTICE.txt"
+          cmp LICENSE "$app/Contents/Resources/LICENSE.txt"
 
       - name: Verify files inside the Windows installer
         if: runner.os == 'Windows'
@@ -247,7 +249,7 @@ jobs:
           $result = Start-Process msiexec.exe -ArgumentList "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$dir`"" -Wait -PassThru
           if ($result.ExitCode -ne 0) { throw "MSI extraction failed ($($result.ExitCode))" }
           $files = Get-ChildItem $dir -Recurse -File
-          foreach ($name in 'adb.exe','AdbWinApi.dll','AdbWinUsbApi.dll','scrcpy-server.jar','apps.json','debloat.json') {
+          foreach ($name in 'adb.exe','AdbWinApi.dll','AdbWinUsbApi.dll','scrcpy-server.jar','apps.json','debloat.json','LICENSE.txt') {
             if ($name -notin $files.Name) { throw "Missing $name" }
           }
           $adb = $files | Where-Object Name -eq 'adb.exe' | Select-Object -First 1
@@ -259,13 +261,13 @@ jobs:
         run: |
           dir=$(mktemp -d)
           dpkg-deb -x src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb "$dir"
-          for file in adb scrcpy-server.jar apps.json debloat.json; do
+          for file in adb scrcpy-server.jar apps.json debloat.json LICENSE.txt; do
             test -s "$(find "$dir" -name "$file" -type f -print -quit)"
           done
           "$(find "$dir" -name adb -type f -print -quit)" version
 
   upload-notices:
-    name: Upload THIRD_PARTY_NOTICES.md
+    name: Upload license and third-party notices
     needs: build-tauri
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -274,9 +276,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Upload THIRD_PARTY_NOTICES.md to release
+      - name: Attach license and third-party notices to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release upload "$RELEASE_TAG" THIRD_PARTY_NOTICES.md --clobber
+          gh release upload "$RELEASE_TAG" LICENSE THIRD_PARTY_NOTICES.md --clobber

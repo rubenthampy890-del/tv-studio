@@ -2,6 +2,7 @@
   "name": "tv-studio",
   "private": true,
   "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Cross-platform desktop app for managing, debloating, sideloading, and controlling Android TV / Google TV over Wi-Fi.",
   "type": "module",
   "scripts": {

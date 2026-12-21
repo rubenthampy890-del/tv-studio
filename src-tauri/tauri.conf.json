@@ -39,7 +39,7 @@
     ],
     "category": "Utility",
     "shortDescription": "Manage, debloat, sideload, and control Android TV / Google TV over Wi-Fi.",
-    "longDescription": "TV Studio is a cross-platform open-source desktop application for discovering, pairing, inspecting, debloating, and managing Android TV and Google TV devices over Wi-Fi.",
+    "longDescription": "TV Studio is a cross-platform desktop application for discovering, pairing, inspecting, debloating, and managing Android TV and Google TV devices over Wi-Fi.",
     "macOS": {
       "minimumSystemVersion": "11.0",
       "signingIdentity": "-"
