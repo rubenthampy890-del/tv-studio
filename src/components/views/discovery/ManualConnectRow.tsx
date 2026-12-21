@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { AlertCircle, KeyRound } from "lucide-react";
+import { ChevronDown, KeyRound } from "lucide-react";
 import { isValidHost, parsePort } from "../../../lib/format.ts";
 import type { ConnectionMode } from "../../../types/ipc.ts";
 import { Button } from "../../ui/Button.tsx";
 import { HairlinePanel } from "../../ui/HairlinePanel.tsx";
-import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 
 interface ManualConnectRowProps {
   onConnect: (host: string, port: number, mode: ConnectionMode) => Promise<void>;
@@ -12,146 +11,79 @@ interface ManualConnectRowProps {
   connecting: boolean;
 }
 
-export function ManualConnectRow({
-  onConnect,
-  onOpenPairing,
-  connecting,
-}: ManualConnectRowProps) {
+export function ManualConnectRow({ onConnect, onOpenPairing, connecting }: ManualConnectRowProps) {
   const [host, setHost] = useState("");
-  const [port, setPort] = useState("5555");
-  const [mode, setMode] = useState<ConnectionMode>("legacy_tcp");
+  const [port, setPort] = useState("");
+  const [advanced, setAdvanced] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const endpoint = /^(?:\[([^\]]+)\]|([^:]+)):(\d{1,5})$/.exec(host.trim());
   const address = endpoint?.[1] ?? endpoint?.[2] ?? host.trim();
-  const connectionPort = parsePort(endpoint?.[3] ?? port);
+  const connectionPort = parsePort(endpoint?.[3] ?? (advanced && port ? port : "5555"));
 
-  const handleModeChange = (next: ConnectionMode) => {
-    setMode(next);
-    setError(null);
-    setPort(next === "legacy_tcp" ? "5555" : "");
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (connecting) return;
+    if (!isValidHost(address)) {
+      setError("Enter the IP address shown in the TV’s network settings.");
+      return;
+    }
+    if (!connectionPort) {
+      setError("Enter a port between 1 and 65535.");
+      return;
+    }
     setError(null);
-    const trimmedHost = address;
-    const parsedPort = connectionPort;
-
-    if (!isValidHost(trimmedHost)) {
-      setError("Enter a valid IPv4 address, IPv6 address, or hostname.");
-      return;
-    }
-    if (!parsedPort) {
-      setError("Enter a valid port between 1 and 65535.");
-      return;
-    }
-
-    await onConnect(trimmedHost, parsedPort, mode);
+    void onConnect(address, connectionPort, connectionPort === 5555 ? "legacy_tcp" : "wireless_tls");
   };
 
   return (
-    <HairlinePanel className="overflow-visible">
-      <div className="px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h3 className="text-[13px] font-semibold text-fg-primary">
-            Connect manually by IP
-          </h3>
-          <p className="text-[12px] text-fg-secondary mt-0.5">
-            Enter the TV address, or paste its IP and port together.
-          </p>
-        </div>
-        <SegmentedControl
-          size="sm"
-          ariaLabel="Connection mode"
-          value={mode}
-          onChange={handleModeChange}
-          options={[
-            { value: "legacy_tcp", label: "Legacy TCP" },
-            { value: "wireless_tls", label: "Wireless Debugging" },
-          ]}
-        />
-      </div>
-
-      <form
-        onSubmit={(e) => void handleSubmit(e)}
-        className="px-4 py-3 flex flex-col gap-2.5"
-      >
-        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-          <label htmlFor="manual-host" className="sr-only">
-            TV IP address or hostname
-          </label>
+    <HairlinePanel>
+      <form onSubmit={handleSubmit} className="px-4 py-4 flex flex-col gap-3">
+        <label htmlFor="manual-host" className="text-[13px] font-semibold text-fg-primary">
+          TV IP address
+        </label>
+        <div className="flex items-center gap-2">
           <input
             id="manual-host"
             type="text"
             value={host}
-            onChange={(e) => {
-              setHost(e.target.value);
-              setError(null);
-            }}
-            onBlur={() => {
-              if (endpoint?.[3]) {
-                setHost(address);
-                setPort(endpoint[3]);
-              }
-            }}
-            placeholder="192.168.1.42"
-            className="flex-1 min-w-[160px] h-8 px-3 rounded-[var(--radius-sm)] bg-input border border-border-default focus:border-border-focus font-mono text-[13px] text-fg-primary placeholder:text-fg-tertiary tabular"
-          />
-
-          <label htmlFor="manual-port" className="sr-only">
-            Port
-          </label>
-          <input
-            id="manual-port"
-            type="text"
-            inputMode="numeric"
-            value={port}
-            onChange={(e) => {
-              setPort(e.target.value.replace(/\D/g, ""));
-              setError(null);
-            }}
-            placeholder={mode === "legacy_tcp" ? "5555" : "Connect port"}
-            className="w-[88px] h-8 px-2.5 rounded-[var(--radius-sm)] bg-input border border-border-default focus:border-border-focus font-mono text-[13px] text-fg-primary placeholder:text-fg-tertiary tabular"
-          />
-
-          <Button
-            variant="primary"
-            type="submit"
             disabled={connecting}
-            className="shrink-0"
-          >
+            onChange={(e) => { setHost(e.target.value); setError(null); }}
+            placeholder="Enter TV IP address"
+            className="flex-1 min-w-0 h-8 px-3 rounded-[var(--radius-sm)] bg-input border border-border-default font-mono text-[13px] text-fg-primary placeholder:text-fg-tertiary"
+          />
+          <Button variant="primary" type="submit" disabled={connecting}>
             {connecting ? "Connecting…" : "Connect"}
           </Button>
         </div>
-
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          {error ? (
-            <span
-              role="alert"
-              className="inline-flex items-center gap-1.5 text-[12px] text-protected-fg"
-            >
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
-              {error}
-            </span>
-          ) : (
-            <span className="text-[11px] text-fg-tertiary">
-              {mode === "legacy_tcp"
-                ? "Default port is 5555 for Android TV network debugging."
-                : "Use the port on the main Wireless debugging screen. Pair first on a new TV."}
-            </span>
-          )}
-
-          <button
-            type="button"
-            disabled={connecting}
-            onClick={() => onOpenPairing(address, mode === "wireless_tls" ? connectionPort : null)}
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:text-accent-hover cursor-pointer"
-          >
-            <KeyRound className="w-3.5 h-3.5" strokeWidth={1.8} />
-            Pair with code…
+        {error && <p role="alert" className="text-[12px] text-protected-fg">{error}</p>}
+        <div className="flex items-center justify-between gap-2 flex-wrap text-[12px]">
+          <p className="text-fg-secondary">If your TV asks to allow debugging, select Allow.</p>
+          <button type="button" aria-expanded={advanced} disabled={connecting}
+            onClick={() => { setAdvanced(!advanced); setError(null); }}
+            className="inline-flex items-center gap-1 text-accent cursor-pointer">
+            Advanced <ChevronDown className={advanced ? "w-4 h-4 rotate-180" : "w-4 h-4"} />
           </button>
         </div>
+        {advanced && (
+          <div className="border-t border-border-subtle pt-3 flex flex-col gap-2 text-[12px] text-fg-secondary">
+            <div className="flex items-center gap-2 flex-wrap">
+              <label htmlFor="manual-port">Connection port</label>
+              <input id="manual-port" inputMode="numeric" placeholder="5555"
+                disabled={connecting} value={endpoint?.[3] ?? port}
+                onChange={(e) => {
+                  if (endpoint) setHost(address);
+                  setPort(e.target.value.replace(/\D/g, ""));
+                  setError(null);
+                }}
+                className="w-24 h-8 px-2 rounded-[var(--radius-sm)] bg-input border border-border-default font-mono text-fg-primary" />
+              <Button size="sm" className="ml-auto" disabled={connecting}
+                onClick={() => onOpenPairing(address, connectionPort === 5555 ? null : connectionPort)}>
+                <KeyRound className="w-3.5 h-3.5" /> Pair with code
+              </Button>
+            </div>
+            <p>Use port 5555 for network debugging. For Wireless debugging, use the connection port on the TV. To get a code, select “Pair device with pairing code” on the TV first.</p>
+          </div>
+        )}
       </form>
     </HairlinePanel>
   );

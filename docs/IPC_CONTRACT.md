@@ -1,6 +1,6 @@
 # TV Studio IPC contract
 
-TV Studio v0.1.0 exposes 44 commands, six JSON events and a binary preview channel through Tauri v2. The [handler list](../src-tauri/src/lib.rs), [frontend bridge](../src/lib/ipc.ts) and [wire types](../src/types/ipc.ts) define the runtime contract. Section 3 mirrors the current device DTOs.
+TV Studio v0.1.1 exposes 44 commands, six JSON events and a binary preview channel through Tauri v2. The [handler list](../src-tauri/src/lib.rs), [frontend bridge](../src/lib/ipc.ts) and [wire types](../src/types/ipc.ts) define the runtime contract. Section 3 mirrors the current device DTOs.
 
 ## 1. Serialization Conventions
 

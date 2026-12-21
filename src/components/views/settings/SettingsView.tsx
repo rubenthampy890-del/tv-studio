@@ -1,3 +1,4 @@
+import { version } from "../../../../package.json";
 import { useState } from "react";
 import {
   Download,
@@ -74,7 +75,7 @@ export function SettingsView() {
     pushToast({
       tone: "info",
       title: "Update checks activate with signed releases",
-      message: "You are running TV Studio v0.1.0.",
+      message: `You are running TV Studio v${version}.`,
     });
   };
 
@@ -206,7 +207,7 @@ export function SettingsView() {
                   TV Studio
                 </span>
                 <span className="text-[12px] font-mono text-fg-tertiary tabular">
-                  v0.1.0
+                  v{version}
                 </span>
               </div>
               <p className="text-[12px] text-fg-secondary mt-0.5">

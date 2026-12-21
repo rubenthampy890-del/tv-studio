@@ -16,12 +16,16 @@ import { SetupGuideDisclosure } from "./SetupGuideDisclosure.tsx";
 import { UnauthorizedModal } from "./UnauthorizedModal.tsx";
 
 interface DiscoveryViewProps {
+  startupReconnect?: { current: boolean };
   onConnected: () => void;
 }
 
-export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
+export function DiscoveryView({ onConnected, startupReconnect }: DiscoveryViewProps) {
   const {
     inTauri,
+    initializing,
+    savedDevices,
+    discoveryDurationMs,
     activeDevice,
     liveDevices,
     switchActive,
@@ -32,6 +36,7 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
   } = useDevice();
   const { pushToast } = useToast();
 
+  const [connectionError, setConnectionError] = useState<string | null>(null);
   const autoScannedRef = useRef(false);
   const [connectingEndpoint, setConnectingEndpoint] = useState<string | null>(
     null
@@ -83,6 +88,7 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
     }
   ) => {
     const endpoint = formatEndpoint(host, port);
+    setConnectionError(null);
     setConnectingEndpoint(endpoint);
     try {
       const result = await connect(
@@ -113,12 +119,7 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
         setUnauthState({ open: true, host, port, mode });
         return;
       }
-      pushToast({
-        tone: "error",
-        title: "Connection failed",
-        message: norm.message,
-        detail: norm.code,
-      });
+      setConnectionError(norm.message);
     } finally {
       setConnectingEndpoint(null);
     }
@@ -159,6 +160,7 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
       return;
     }
 
+    setConnectionError(null);
     setReconnectingId(dev.id);
     try {
       const res = await reconnectSaved(dev.id);
@@ -191,33 +193,51 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
         });
         return;
       }
-      pushToast({
-        tone: "error",
-        title: `Could not reconnect to ${dev.nickname}`,
-        message: norm.message,
-      });
+      setConnectionError(`Could not reconnect to ${dev.nickname}. ${norm.message}`);
     } finally {
       setReconnectingId(null);
     }
   };
 
+  // Only restore the last TV when we see its endpoint on this network.
+  // A manual action or a later visit to this screen must take priority.
+  useEffect(() => {
+    if (!startupReconnect?.current || initializing || !inTauri) return;
+    const last = [...savedDevices].sort((a, b) => b.lastSeenIso.localeCompare(a.lastSeenIso))[0];
+    if (activeDevice || !last || connectingEndpoint || reconnectingId || pairingState.open || unauthState.open) {
+      startupReconnect.current = false;
+      return;
+    }
+    const present = liveDevices.some(d => d.serial === formatEndpoint(last.host, last.port) && d.state === "device")
+      || discoveredDevices.some(d => d.host === last.host && d.port === last.port && d.source !== "mdns_pairing");
+    if (!present && discoveryDurationMs === null) return;
+    startupReconnect.current = false;
+    if (present) void handleReconnectSaved(last);
+  }, [startupReconnect, initializing, inTauri, activeDevice, savedDevices, liveDevices, discoveredDevices,
+      discoveryDurationMs, connectingEndpoint, reconnectingId, pairingState.open, unauthState.open, handleReconnectSaved]);
+
+  const stopStartupReconnect = () => {
+    if (startupReconnect) startupReconnect.current = false;
+  };
+
   return (
-    <div className="w-full max-w-[720px] mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
+    <div onPointerDownCapture={stopStartupReconnect} onKeyDownCapture={stopStartupReconnect} className="w-full max-w-[720px] mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-[24px] font-semibold tracking-tight leading-tight text-fg-primary">
           Connect your TV
         </h1>
         <p className="text-[13px] text-fg-secondary leading-normal">
-          Find an Android TV or Google TV on your Wi-Fi network.
+          Choose a TV on your network or enter its IP address.
         </p>
       </div>
 
-      <SetupGuideDisclosure defaultExpanded={false} />
+
 
       {liveDevices.filter((device) => device.state === "device").map((device) => (
         <button
           type="button"
           key={device.serial}
+          disabled={!!connectingEndpoint || !!reconnectingId}
           className="flex items-center justify-between gap-3 p-3 text-[13px] rounded-[var(--radius-md)] border border-border-default bg-control-solid hover:bg-hover"
           onClick={async () => {
             try {
@@ -245,8 +265,20 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
             nickname: "",
           })
         }
-        connecting={connectingEndpoint !== null}
+        connecting={connectingEndpoint !== null || reconnectingId !== null}
       />
+
+      {connectionError && (
+        <p role="alert" className="text-[13px] text-protected-fg break-words">
+          {connectionError}
+        </p>
+      )}
+
+      {reconnectingId && (
+        <p role="status" className="text-[13px] text-fg-secondary">
+          Reconnecting to {savedDevices.find(d => d.id === reconnectingId)?.nickname}…
+        </p>
+      )}
 
       <DiscoveredList
         onPairDevice={handleDiscoveredPair}
@@ -256,13 +288,15 @@ export function DiscoveryView({ onConnected }: DiscoveryViewProps) {
             nickname: dev.modelHint ?? undefined,
           })
         }
-        connectingEndpoint={connectingEndpoint}
+        connectingEndpoint={connectingEndpoint ?? reconnectingId}
       />
 
       <SavedDevicesList
         onReconnect={handleReconnectSaved}
-        reconnectingId={reconnectingId}
+        reconnectingId={reconnectingId ?? connectingEndpoint}
       />
+
+      <SetupGuideDisclosure defaultExpanded={false} />
 
       <PairingModal
         open={pairingState.open}

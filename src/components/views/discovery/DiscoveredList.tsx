@@ -123,7 +123,7 @@ export function DiscoveredList({
             </div>
             <p className="text-[12px] text-fg-secondary max-w-[380px] leading-snug">
               {inTauri
-                ? "Check Local Network access for TV Studio, then scan again with the TV’s pairing screen open. Both devices must be on the same network with debugging enabled."
+                ? "Enable network debugging on the TV and allow local network access for TV Studio. Check that both devices are on the same network, then try the TV’s IP address above."
                 : "Open the TV Studio desktop app to scan your local Wi-Fi and connect to Android TV or Google TV devices."}
             </p>
             <div className="mt-1">
@@ -164,9 +164,9 @@ export function DiscoveredList({
                     <Badge tone={isWireless ? "info" : "caution"}>
                       {isWireless
                         ? isPairingService
-                          ? "Wireless Pairing · A11+"
-                          : "Wireless Debugging · A11+"
-                        : "Legacy TCP :5555"}
+                          ? "Pairing code"
+                          : "Wireless debugging"
+                        : "Network debugging"}
                     </Badge>
                   </div>
                   <div className="mt-0.5 flex items-center gap-2 text-[11px] font-mono text-fg-tertiary tabular">
@@ -186,7 +186,7 @@ export function DiscoveredList({
                   <Button
                     variant={isPairingService ? "primary" : "solid"}
                     size="sm"
-                    disabled={isBusy}
+                    disabled={connectingEndpoint !== null}
                     onClick={() =>
                       onPairDevice(dev, connectPortByHost.get(dev.host) ?? null)
                     }
@@ -198,7 +198,7 @@ export function DiscoveredList({
                   <Button
                     variant="primary"
                     size="sm"
-                    disabled={isBusy}
+                    disabled={connectingEndpoint !== null}
                     onClick={() => void onConnectDevice(dev)}
                   >
                     {isBusy ? "Connecting…" : "Connect"}

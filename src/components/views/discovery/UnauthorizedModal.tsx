@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw, Tv } from "lucide-react";
 import { useDevice } from "../../../hooks/useDevice.tsx";
+import { listAdbDevices, normalizeIpcError } from "../../../lib/ipc.ts";
 import { formatEndpoint } from "../../../lib/format.ts";
 import type { ConnectionMode } from "../../../types/ipc.ts";
 import { Button } from "../../ui/Button.tsx";
@@ -23,38 +24,52 @@ export function UnauthorizedModal({
   onClose,
   onApproved,
 }: UnauthorizedModalProps) {
-  const { connect } = useDevice();
-  const [checking, setChecking] = useState(false);
+  const { switchActive, saveDeviceEntry, savedDevices } = useDevice();
+  const [error, setError] = useState("");
+  const approved = useRef(onApproved);
+  useEffect(() => { approved.current = onApproved; }, [onApproved]);
+  const nickname = savedDevices.find(d => d.host === host && d.port === port)?.nickname;
 
   useEffect(() => {
     if (!open || !host) return;
+    setError("");
     let cancelled = false;
+    let timer: number;
+    const deadline = Date.now() + 60000;
+    const endpoint = formatEndpoint(host, port);
 
-    const retry = async () => {
+    async function check() {
       try {
-        setChecking(true);
-        const res = await connect({ host, port, mode, setActive: true });
-        if (!cancelled && res.state === "device") {
-          onApproved();
+        const devices = await listAdbDevices();
+        if (cancelled) return;
+        const tv = devices.find(d => d.serial === endpoint);
+        if (tv?.state === "device") {
+          const active = await switchActive(tv.serial);
+          if (cancelled) return;
+          if (active.state === "device") {
+            await saveDeviceEntry({
+              host, port, lastMode: mode, model: tv.model,
+              nickname: nickname || tv.model || `TV (${host})`,
+            }).catch(() => {});
+            if (!cancelled) approved.current();
+            return;
+          }
         }
-      } catch {
-        // Keep waiting calmly for user to press Allow on TV
-      } finally {
-        if (!cancelled) {
-          setChecking(false);
+        if (Date.now() >= deadline) {
+          setError("Approval timed out. Check debugging on the TV, then close this window and connect again.");
+          return;
         }
+        timer = window.setTimeout(check, 1500);
+      } catch (err) {
+        if (!cancelled) setError(normalizeIpcError(err).message);
       }
-    };
-
-    const interval = window.setInterval(() => {
-      void retry();
-    }, 3000);
-
+    }
+    void check();
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
+      window.clearTimeout(timer);
     };
-  }, [open, host, port, mode, connect, onApproved]);
+  }, [open, host, port, mode, switchActive, saveDeviceEntry, nickname]);
 
   return (
     <Modal
@@ -69,22 +84,16 @@ export function UnauthorizedModal({
           <Tv className="w-6 h-6" strokeWidth={1.75} />
         </div>
         <p className="text-[13px] leading-relaxed text-fg-secondary">
-          Look at your TV screen, check{" "}
-          <span className="font-medium text-fg-primary">
-            &ldquo;Always allow from this computer&rdquo;
-          </span>
-          , then press <span className="font-medium text-fg-primary">OK</span>.
+          Select Allow or OK on the TV’s debugging prompt. Choose “Always allow from this computer” only if you trust this computer.
         </p>
-        <div className="text-[12px] font-mono text-fg-tertiary tabular">
-          Waiting for {formatEndpoint(host, port)}
-        </div>
-        <div className="inline-flex items-center gap-1.5 text-[11px] text-fg-tertiary mt-1">
-          <RefreshCw
-            className={`w-3 h-3 ${checking ? "animate-spin" : ""}`}
-            strokeWidth={1.8}
-          />
-          <span>Checking automatically every 3 seconds…</span>
-        </div>
+        {error ? (
+          <p role="alert" className="text-[12px] text-protected-fg">{error}</p>
+        ) : (
+          <div role="status" className="inline-flex items-center gap-2 text-[12px] text-fg-secondary">
+            <RefreshCw className="w-3 h-3 animate-spin" />
+            Waiting for approval on {host}
+          </div>
+        )}
       </div>
 
       <div className="mt-5 flex justify-end">

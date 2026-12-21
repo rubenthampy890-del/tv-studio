@@ -28,7 +28,7 @@ pub const MAX_APK_DOWNLOAD_BYTES: u64 = 500 * 1024 * 1024; // 500 MiB
 const API_TIMEOUT: Duration = Duration::from_secs(10);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(180);
 const HUB_CHECK_CONCURRENCY: usize = 4;
-const USER_AGENT: &str = "TV-Studio/0.1.0";
+const USER_AGENT: &str = concat!("TV-Studio/", env!("CARGO_PKG_VERSION"));
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

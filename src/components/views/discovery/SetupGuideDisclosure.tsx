@@ -15,12 +15,12 @@ const STEPS = [
   {
     step: "2",
     title: "Enable Wireless debugging",
-    body: "Go back to Developer options and turn on Wireless debugging (Android 11+) or Network debugging (older TVs).",
+    body: "Go back to Developer options and turn on Wireless debugging or Network debugging, whichever your TV offers.",
   },
   {
     step: "3",
     title: "Pair or allow this computer",
-    body: "Enter the 6-digit pairing code for Wireless debugging, or press Allow on your TV when connecting over port 5555.",
+    body: "On the TV, open Wireless debugging and select Pair device with pairing code. Enter the temporary port and code in TV Studio, then use the connection port on the main screen. For legacy network debugging, connect on port 5555 and approve the prompt on the TV.",
   },
 ];
 

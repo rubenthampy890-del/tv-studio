@@ -158,9 +158,11 @@ pub async fn scan_subnet(
     let hosts_scanned = hosts.len() as u32;
     let semaphore = Arc::new(Semaphore::new(DEFAULT_MAX_CONCURRENCY));
     let mut join_set = JoinSet::new();
+    let denied = Arc::new(std::sync::atomic::AtomicBool::new(false));
 
     for host in hosts {
         let sem = Arc::clone(&semaphore);
+        let denied = Arc::clone(&denied);
         let cb = on_device.clone();
         join_set.spawn(async move {
             let Ok(_permit) = sem.acquire_owned().await else {
@@ -185,6 +187,10 @@ pub async fn scan_subnet(
                     }
                     Some(device)
                 }
+                Ok(Err(err)) if err.kind() == std::io::ErrorKind::PermissionDenied => {
+                    denied.store(true, std::sync::atomic::Ordering::Relaxed);
+                    None
+                }
                 _ => None,
             }
         });
@@ -206,7 +212,11 @@ pub async fn scan_subnet(
             cidr,
             hosts_scanned,
         }),
-        warnings: Vec::new(),
+        warnings: if denied.load(std::sync::atomic::Ordering::Relaxed) {
+            vec!["The system blocked local connections during discovery. Check Local Network permission for TV Studio and your firewall settings.".into()]
+        } else {
+            Vec::new()
+        },
         duration_ms: started.elapsed().as_millis() as u64,
     })
 }

@@ -13,6 +13,20 @@
   try {
     await waitFor("connection view", () => document.querySelector("#manual-host"));
     await ipc.invoke("get_active_device");
+    if (document.querySelector("#manual-port") || button("Pair with code")) {
+      throw new Error("Advanced controls visible by default");
+    }
+    await waitFor("saved TV approval", () => document.querySelector("#unauthorized-modal-title"));
+    button("Cancel").click();
+    await waitFor("approval to close", () => !document.querySelector("#unauthorized-modal-title"));
+    const host = document.querySelector("#manual-host");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(host, "192.0.2.9");
+    host.dispatchEvent(new Event("input", { bubbles: true }));
+    host.form.querySelector('button[type="submit"]').click();
+    await waitFor("manual TV approval", () => document.querySelector("#unauthorized-modal-title"));
+    button("Cancel").click();
+    await waitFor("approval to close", () => !document.querySelector("#unauthorized-modal-title"));
+    button("Advanced").click();
     (await waitFor("pair button", () => button("Pair with code"))).click();
     await waitFor("pairing form", () =>
       document.querySelector("#pair-port") && document.querySelector("#pair-connect-port"));

@@ -32,16 +32,30 @@ fn main() {
         println!("Stalled subprocess timed out and a new command succeeded");
     });
 
+    let connected = std::sync::atomic::AtomicBool::new(false);
     let commands = tv_studio_lib::desktop_commands();
     tv_studio_lib::desktop_builder()
         .invoke_handler(move |invoke| {
             match invoke.message.command() {
                 "discover_all" => invoke.resolver.resolve(serde_json::json!({
-                    "devices": [], "warnings": [], "subnet": null, "durationMs": 0
+                    "devices": [{"host":"192.0.2.8","port":5555,"source":"tcp_scan","suggestedMode":"legacy_tcp","latencyMs":null}],
+                    "warnings": [], "subnet": null, "durationMs": 0
                 })),
+                "list_saved_devices" => invoke.resolver.resolve(serde_json::json!([{
+                    "id":"tv","host":"192.0.2.8","port":5555,"nickname":"Test TV",
+                    "lastMode":"legacy_tcp","lastSeenIso":"2026-01-01T00:00:00Z","model":null
+                }])),
+                "reconnect_saved_device" => invoke.resolver.resolve(serde_json::json!({"state":"unauthorized"})),
+                "connect_device" => {
+                    let tauri::ipc::InvokeBody::Json(body) = invoke.message.payload() else { panic!("Expected JSON") };
+                    assert_eq!(body["request"], serde_json::json!({"host":"192.0.2.9","port":5555,"mode":"legacy_tcp","setActive":true}));
+                    connected.store(true, std::sync::atomic::Ordering::Relaxed);
+                    invoke.resolver.resolve(serde_json::json!({"state":"unauthorized"}));
+                }
                 "list_adb_devices" => invoke.resolver.resolve(serde_json::json!([])),
                 "get_adb_status" => invoke.resolver.reject("Test environment has no TV"),
                 "smoke_pass" => {
+                    assert!(connected.load(std::sync::atomic::Ordering::Relaxed));
                     println!(
                         "Desktop rendered, responded to IPC and opened and closed the pairing form"
                     );

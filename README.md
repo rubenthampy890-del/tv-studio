@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/rubenthampy890-del/tv-studio/actions/workflows/ci.yml"><img src="https://github.com/rubenthampy890-del/tv-studio/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="#get-started"><img src="https://img.shields.io/badge/v0.1.0-preview-2264cc" alt="v0.1.0 preview"></a>
+  <a href="#get-started"><img src="https://img.shields.io/badge/v0.1.1-preview-2264cc" alt="v0.1.1 preview"></a>
   <a href="#development"><img src="https://img.shields.io/badge/Tauri_2-Rust_%2B_React_19-167585" alt="Tauri 2 with Rust and React 19"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNA--1.0-b42335" alt="MITNA-1.0 license"></a>
 </p>
@@ -27,7 +27,7 @@
 
 ## Get started
 
-**Version 0.1.0 is a preview.** The desktop tests cover startup, the pairing form, and recovery from a stalled command. Discovery and playback tests used simulated TVs. Physical TV compatibility is still unverified.
+**Version 0.1.1 is a preview.** The desktop tests cover startup, IP-only connections, the authorization prompt, code pairing, and recovery from a stalled command. Discovery and playback tests used simulated TVs. Physical TV compatibility is still unverified.
 
 [Download TV Studio for macOS, Windows, or Linux](https://github.com/rubenthampy890-del/tv-studio/releases) and choose the file for your computer. Each installer includes ADB and scrcpy-server. You can open the installed app without a terminal.
 
@@ -72,13 +72,14 @@ Check [Releases](https://github.com/rubenthampy890-del/tv-studio/releases) for a
 
 1. Connect the computer and TV to the same trusted network. Allow **Local Network** access if macOS asks.
 2. Enable **Developer options** on the TV. On many models, select **Settings → System → About → Android TV OS build** seven times.
-3. Choose the connection method your TV offers.
+3. Enable network debugging. Select **Connect** beside the TV or enter its IP address and click **Connect**. TV Studio uses port 5555 by default.
+4. If the TV shows **Allow USB debugging?**, select **Allow**. TV Studio waits for approval. On your own computer you can select **Always allow** to remember it.
 
-| TV setting | What to do |
-| --- | --- |
-| **Wireless debugging** · First connection | On the TV, open **Pair device with pairing code**. In TV Studio, choose **Pair with code** and enter the address, temporary pairing port, and six-digit code. Return to the TV’s main **Wireless debugging** screen for the connection port. |
-| **Wireless debugging** · Already paired | Choose **Wireless Debugging**, paste the current `IP:port`, and select **Connect**. If ADB already sees the TV, select **Open TV**. |
-| **Network debugging** · Legacy TCP | Enable network debugging, choose **Legacy TCP**, and enter the TV’s IP and port (usually `5555`). Approve the computer on the TV. |
+On startup, TV Studio tries to reconnect to the most recently used saved TV when its address and port appear on the network.
+
+### TVs with Wireless debugging
+
+On the TV, open **Wireless debugging → Pair device with pairing code**. In TV Studio, open **Advanced → Pair with code** and enter the address, temporary pairing port and six digits shown on the TV. After pairing, use the connection port on the main Wireless debugging screen. For an already paired TV, paste its current `IP:port` and click **Connect**.
 
 > [!TIP]
 > **Pairing and connecting use different ports.** If pairing succeeds but the connection fails, retry with the port on the main Wireless debugging screen. You can keep the existing pairing.

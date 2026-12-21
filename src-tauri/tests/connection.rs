@@ -128,3 +128,61 @@ esac
         ]
     );
 }
+
+#[tokio::test]
+async fn legacy_retries_network_failure_then_waits_for_approval() {
+    let dir = Fixture(std::env::temp_dir().join(format!("tv-studio-test-{}", Uuid::new_v4())));
+    fs::create_dir(&dir.0).unwrap();
+    let path = dir.0.join("fake adb");
+    fs::write(
+        &path,
+        r#"#!/bin/sh
+case "$*" in
+  "connect 192.0.2.9:5555")
+    echo attempt >> "$0.count"
+    if [ ! -e "$0.started" ]; then
+      touch "$0.started"
+      echo "failed to connect to '192.0.2.9:5555': No route to host" >&2
+      exit 1
+    fi
+    echo "failed to authenticate to 192.0.2.9:5555" ;;
+  "devices -l")
+    if [ -e "$0.allowed" ]; then
+      echo "192.0.2.9:5555 device model:Test_TV"
+    else
+      echo "192.0.2.9:5555 unauthorized"
+    fi ;;
+  *) exit 1 ;;
+esac
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+    let runner = AdbRunner::new(ResolvedAdb {
+        path: path.clone(),
+        source: AdbSource::Bundled,
+    });
+    let result = connect_device(
+        &runner,
+        &ConnectRequest {
+            host: "192.0.2.9".into(),
+            port: 5555,
+            mode: ConnectionMode::LegacyTcp,
+            set_active: Some(true),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.state, AdbDeviceState::Unauthorized);
+    fs::write(path.with_extension("allowed"), []).unwrap();
+    let devices = tv_studio_lib::adb::list_devices(&runner).await.unwrap();
+    assert_eq!(devices[0].serial, result.serial);
+    assert_eq!(devices[0].state, AdbDeviceState::Device);
+    assert_eq!(
+        fs::read_to_string(path.with_extension("count"))
+            .unwrap()
+            .lines()
+            .count(),
+        2
+    );
+}

@@ -215,7 +215,7 @@ export function PairingModal({
       title={paired ? "TV paired. Connect now" : "Pair with Wireless Debugging"}
       description={paired
         ? "Return to Wireless debugging on " + host + " and enter the port shown next to the IP address."
-        : "Open Wireless debugging → Pair device with pairing code. Use the temporary port shown alongside the code."}
+        : "On your TV, select Wireless debugging → Pair device with pairing code. The TV generates the code and temporary port. Enter both below."}
       titleId="pairing-modal-title"
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
@@ -250,7 +250,7 @@ export function PairingModal({
               inputMode="numeric"
               value={pairingPort}
               onChange={(e) => setPairingPort(e.target.value.replace(/\D/g, ""))}
-              placeholder="37412"
+              placeholder="From TV"
               className="w-full h-9 px-3 rounded-[var(--radius-sm)] bg-control-solid border border-control-border font-mono text-[13px] text-fg-primary placeholder:text-fg-tertiary tabular"
             />
           </div>

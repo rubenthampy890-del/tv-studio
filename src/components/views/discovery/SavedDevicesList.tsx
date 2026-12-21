@@ -99,7 +99,7 @@ export function SavedDevicesList({
             (activeDevice.port ?? 5555) === dev.port;
           const isEditing = editingId === dev.id;
           const isConfirming = confirmForgetId === dev.id;
-          const isBusy = busyId === dev.id || reconnectingId === dev.id;
+          const isBusy = busyId === dev.id || reconnectingId !== null;
 
           return (
             <HairlineRow key={dev.id} interactive>

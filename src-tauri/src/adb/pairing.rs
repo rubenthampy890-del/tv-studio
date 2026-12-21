@@ -335,6 +335,29 @@ pub fn parse_adb_devices_long(output: &str) -> Vec<AdbDeviceEntry> {
     entries
 }
 
+fn network_hint(message: &str) -> Option<&'static str> {
+    let lower = message.to_ascii_lowercase();
+    if [
+        "no route to host",
+        "host is down",
+        "network is unreachable",
+        "unreachable host",
+    ]
+    .iter()
+    .any(|e| lower.contains(e))
+    {
+        Some("This computer cannot reach the TV. Check its current IP, Local Network permission and whether the router isolates Wi-Fi clients. Pairing needs a working network connection.")
+    } else if lower.contains("permission denied") || lower.contains("operation not permitted") {
+        Some("Check Local Network access for TV Studio and your firewall settings.")
+    } else if lower.contains("connection refused") {
+        Some("The port refused the connection. Enable network debugging on the TV or check the port shown in its debugging settings.")
+    } else if lower.contains("timed out") {
+        Some("No reply from that port. Check the TV address, port and whether both devices can communicate on the same network.")
+    } else {
+        None
+    }
+}
+
 /// Pairs with an Android 11+ TV using Wireless Debugging (`adb pair <host>:<port> <code>`).
 /// Never logs or persists the pairing code.
 pub async fn pair_device(
@@ -372,6 +395,9 @@ pub async fn pair_device(
         combined
     };
 
+    if let Some(hint) = network_hint(&message) {
+        return Err(AdbError::PairingFailed(format!("{hint} {message}")));
+    }
     Err(AdbError::PairingFailed(message))
 }
 
@@ -383,6 +409,34 @@ pub async fn list_devices(runner: &AdbRunner) -> Result<Vec<AdbDeviceEntry>, Adb
     Ok(parse_adb_devices_long(&output.stdout))
 }
 
+// ADB auto-connect can register an mDNS serial instead of the numeric endpoint.
+// Match both address and port, and never select a device by model or list order.
+fn wireless_serial(
+    services: &str,
+    host: &str,
+    port: u16,
+    devices: &[AdbDeviceEntry],
+) -> Option<String> {
+    let ip = host.parse::<IpAddr>().ok()?;
+    let mut matches = crate::discovery::mdns::parse_adb_services(services)
+        .into_iter()
+        .filter(|item| {
+            item.source == crate::discovery::DiscoverySource::MdnsConnect
+                && item.host.parse::<IpAddr>().ok() == Some(ip)
+                && item.port == port
+        })
+        .filter_map(|item| item.service_name)
+        .map(|name| format!("{name}._adb-tls-connect._tcp"))
+        .filter(|serial| {
+            validate_serial(serial).is_ok()
+                && devices
+                    .iter()
+                    .any(|d| d.serial == *serial && d.state == AdbDeviceState::Device)
+        });
+    let first = matches.next()?;
+    matches.next().is_none().then_some(first)
+}
+
 /// Connects to an Android TV over TCP/IP or Wireless Debugging TLS (`adb connect <host>:<port>`).
 pub async fn connect_device(
     runner: &AdbRunner,
@@ -392,9 +446,35 @@ pub async fn connect_device(
     let port = validate_port(request.port)?;
     let endpoint = format_endpoint(&host, port);
 
-    let output = runner
+    let started = std::time::Instant::now();
+    let mut output = runner
         .run_allow_nonzero(&["connect", &endpoint], CONNECT_TIMEOUT)
         .await?;
+    // Retry an early network failure once within the original time budget.
+    // Never restart a handshake while the TV is waiting for approval.
+    let first = format!("{} {}", output.stdout, output.stderr).to_ascii_lowercase();
+    if [
+        "no route to host",
+        "host is down",
+        "timed out",
+        "network is unreachable",
+    ]
+    .iter()
+    .any(|reason| first.contains(reason))
+        && !first.contains("authenticate")
+        && !first.contains("unauthorized")
+        && started.elapsed() < Duration::from_secs(6)
+    {
+        tokio::time::sleep(Duration::from_millis(900)).await;
+        if let Some(remaining) = CONNECT_TIMEOUT.checked_sub(started.elapsed()) {
+            if let Ok(retry) = runner
+                .run_allow_nonzero(&["connect", &endpoint], remaining)
+                .await
+            {
+                output = retry;
+            }
+        }
+    }
 
     let combined = format!("{}\n{}", output.stdout.trim(), output.stderr.trim())
         .trim()
@@ -407,10 +487,10 @@ pub async fn connect_device(
         .lines()
         .any(|line| line.starts_with("connected to ") || line.starts_with("already connected to "));
     if !authentication_pending && (output.exit_code != 0 || !connected) {
-        let hint = match request.mode {
+        let hint = network_hint(&combined).unwrap_or(match request.mode {
             ConnectionMode::WirelessTls => "Use the current IP and connection port on the main Wireless debugging screen. If this computer is new, pair with a code first.",
             ConnectionMode::LegacyTcp => "Check that network debugging is enabled. If the TV shows Wireless debugging, use the port listed there.",
-        };
+        });
         return Err(AdbError::ConnectionFailed(format!(
             "Could not connect to {endpoint}. {hint} {combined}"
         )));
@@ -419,15 +499,33 @@ pub async fn connect_device(
     // The transport may still be negotiating when adb connect returns.
     // Never mark it online until the device list confirms it.
     let mut state = AdbDeviceState::Unknown;
+    let mut serial = endpoint.clone();
     for attempt in 0..=4 {
         if attempt > 0 {
             tokio::time::sleep(Duration::from_millis(300)).await;
         }
-        state = list_devices(runner)
-            .await?
-            .into_iter()
+        let devices = list_devices(runner).await?;
+        state = devices
+            .iter()
             .find(|d| d.serial == endpoint)
             .map_or(AdbDeviceState::Unknown, |d| d.state);
+        if attempt == 4
+            && request.mode == ConnectionMode::WirelessTls
+            && matches!(state, AdbDeviceState::Unknown | AdbDeviceState::Offline)
+            && devices
+                .iter()
+                .any(|d| d.serial.ends_with("._adb-tls-connect._tcp"))
+        {
+            if let Ok(services) = runner
+                .run_with_timeout(&["mdns", "services"], Duration::from_secs(3))
+                .await
+            {
+                if let Some(alias) = wireless_serial(&services.stdout, &host, port, &devices) {
+                    serial = alias;
+                    state = AdbDeviceState::Device;
+                }
+            }
+        }
         if matches!(
             state,
             AdbDeviceState::Device | AdbDeviceState::Unauthorized | AdbDeviceState::Authorizing
@@ -453,7 +551,7 @@ pub async fn connect_device(
             state,
             AdbDeviceState::Device | AdbDeviceState::Unauthorized | AdbDeviceState::Authorizing
         ),
-        serial: endpoint,
+        serial,
         host,
         port,
         mode: request.mode,
@@ -496,6 +594,28 @@ pub async fn disconnect_device(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wireless_alias_requires_matching_live_endpoint() {
+        let services = "adb-tv _adb-tls-connect._tcp. 192.0.2.7:37110";
+        let devices = parse_adb_devices_long("adb-tv._adb-tls-connect._tcp device model:TV");
+        assert_eq!(
+            wireless_serial(services, "192.0.2.7", 37110, &devices),
+            Some(devices[0].serial.clone())
+        );
+        assert!(wireless_serial(services, "192.0.2.8", 37110, &devices).is_none());
+        assert!(wireless_serial(services, "192.0.2.7", 37111, &devices).is_none());
+        assert!(wireless_serial(services, "192.0.2.7", 37110, &[]).is_none());
+    }
+
+    #[test]
+    fn separates_unreachable_tv_from_rejected_connection() {
+        for reason in ["No route to host", "Host is down", "Network is unreachable"] {
+            assert!(network_hint(reason).unwrap().contains("cannot reach"));
+        }
+        assert!(network_hint("Connection refused").unwrap().contains("port"));
+        assert!(network_hint("failed to authenticate").is_none());
+    }
 
     #[test]
     fn validates_hosts() {

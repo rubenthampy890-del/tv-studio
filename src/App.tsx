@@ -111,6 +111,7 @@ function StudioWorkspace() {
   const [theaterMode, setTheaterMode] = useState(false);
   const [remoteOpen, setRemoteOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const startupReconnect = useRef(true);
   const initialRoutedRef = useRef(false);
 
   const isConnected = activeDevice?.state === "device";
@@ -319,7 +320,7 @@ function StudioWorkspace() {
 
   const renderContent = () => {
     if (activeView === "discovery") {
-      return <DiscoveryView onConnected={() => setActiveView("live")} />;
+      return <DiscoveryView startupReconnect={startupReconnect} onConnected={() => setActiveView("live")} />;
     }
     if (activeView === "live") {
       return isConnected ? (
