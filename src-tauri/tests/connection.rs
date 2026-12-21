@@ -15,6 +15,10 @@ use tv_studio_lib::{
 };
 use uuid::Uuid;
 
+// The other test can fork while a fixture script is open for writing,
+// temporarily keeping it busy on Linux (ETXTBSY) when we try to exec it.
+static FIXTURE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 struct Fixture(PathBuf);
 impl Drop for Fixture {
     fn drop(&mut self) {
@@ -24,6 +28,7 @@ impl Drop for Fixture {
 
 #[tokio::test]
 async fn pair_connect_then_read_v51_session_and_resize() {
+    let _guard = FIXTURE_LOCK.lock().await;
     let dir = Fixture(std::env::temp_dir().join(format!("tv-studio-test-{}", Uuid::new_v4())));
     fs::create_dir(&dir.0).unwrap();
     let path = dir.0.join("fake adb");
@@ -131,6 +136,7 @@ esac
 
 #[tokio::test]
 async fn legacy_retries_network_failure_then_waits_for_approval() {
+    let _guard = FIXTURE_LOCK.lock().await;
     let dir = Fixture(std::env::temp_dir().join(format!("tv-studio-test-{}", Uuid::new_v4())));
     fs::create_dir(&dir.0).unwrap();
     let path = dir.0.join("fake adb");
